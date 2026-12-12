@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
 import type { RootStackParams } from '../navigation/AppNavigator';
 import { distanceBetween, saveRun, type Coordinates, type RunRecord } from '../services/runStorage';
+import { Ionicons } from '@expo/vector-icons';
 
 type Status = 'ready' | 'starting' | 'running' | 'paused' | 'finished';
 
@@ -14,6 +15,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
   const [distance, setDistance] = useState(0);
   const [duration, setDuration] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [hasFix, setHasFix] = useState(false);
   const startedAt = useRef(0);
   const runningSince = useRef<number | null>(null);
   const elapsed = useRef(0);
@@ -60,7 +62,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 2000 }, (location) => {
       if (cancelled || runningSince.current === null || (location.coords.accuracy !== null && location.coords.accuracy > 50)) return;
       const point = { latitude: location.coords.latitude, longitude: location.coords.longitude };
-      if (!first.current) first.current = point;
+      if (!first.current) { first.current = point; setHasFix(true); }
       if (previous.current) {
         distanceRef.current += distanceBetween(previous.current, point);
         setDistance(distanceRef.current);
@@ -132,13 +134,15 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
   }
 
   const seconds = Math.floor(duration / 1000);
-  return <View style={styles.page}>
-    <Text style={styles.title}>Пробежка</Text>
-    <Text style={styles.label}>Дистанция</Text>
-    <Text style={styles.metric}>{(distance / 1000).toFixed(2)} км</Text>
-    <Text style={styles.label}>Время</Text>
-    <Text style={styles.metric}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</Text>
-    {status === 'running' && !first.current && <Text style={styles.label}>Ожидаем сигнал GPS…</Text>}
+  return <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <View style={styles.hero}><View style={styles.heroTop}><View style={styles.icon}><Ionicons name="navigate" size={24} color="#182a1b" /></View><Text style={styles.status}>{status === 'running' ? 'ИДЁТ ЗАПИСЬ' : status === 'paused' ? 'ПАУЗА' : status === 'finished' ? 'ЗАВЕРШЕНО' : 'GPS-ПРОБЕЖКА'}</Text></View>
+      <Text style={styles.label}>Дистанция</Text>
+      <Text style={styles.distance}>{(distance / 1000).toFixed(2)} <Text style={styles.unit}>км</Text></Text>
+      <View style={styles.separator} />
+      <Text style={styles.label}>Время</Text>
+      <Text style={styles.metric}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</Text>
+    </View>
+    {status === 'running' && !hasFix && <Text style={styles.label}>Ожидаем сигнал GPS…</Text>}
     {error !== '' && <Text style={styles.error}>{error}</Text>}
     {status === 'ready' && <Button title="Начать пробежку" onPress={() => { void start(); }} />}
     {status === 'starting' && <Text style={styles.label}>Запрашиваем доступ к геолокации…</Text>}
@@ -146,8 +150,8 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     {status === 'paused' && <Button title="Продолжить" onPress={() => { setError(''); previous.current = null; runningSince.current = Date.now(); setStatus('running'); }} />}
     {(status === 'running' || status === 'paused') && <Button title="Завершить пробежку" onPress={finish} />}
     {status === 'finished' && <Button title={saving ? 'Сохранение…' : 'Сохранить в дневник'} disabled={saving} onPress={() => { void save(); }} />}
-    <Text style={styles.note}>Запись приостанавливается, когда приложение свёрнуто.</Text>
-  </View>;
+    <View style={styles.noteRow}><Ionicons name="information-circle-outline" size={19} color="#9aada0" /><Text style={styles.note}>Запись приостанавливается, когда приложение свёрнуто.</Text></View>
+  </ScrollView>;
 }
 
 function Button({ title, onPress, disabled = false }: { title: string; onPress: () => void; disabled?: boolean }) {
@@ -155,12 +159,20 @@ function Button({ title, onPress, disabled = false }: { title: string; onPress: 
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#101513', padding: 24 },
-  title: { color: '#f3f7f4', fontSize: 32, fontWeight: '700', marginBottom: 30 },
-  label: { color: '#b4c1b8', fontSize: 16, marginTop: 10 },
-  metric: { color: '#f3f7f4', fontSize: 32, fontWeight: '700', marginVertical: 10 },
+  page: { flex: 1, backgroundColor: '#101713' },
+  content: { padding: 22, paddingBottom: 36 },
+  hero: { backgroundColor: '#1b2920', borderWidth: 1, borderColor: '#304336', borderRadius: 26, padding: 24, marginBottom: 12 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
+  icon: { width: 48, height: 48, backgroundColor: '#b7f28d', borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  status: { color: '#b7f28d', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  label: { color: '#a8bbae', fontSize: 14, marginTop: 10 },
+  distance: { color: '#f3f7f4', fontSize: 52, fontWeight: '800', letterSpacing: -2, marginTop: 4 },
+  unit: { fontSize: 21, color: '#a8bbae', fontWeight: '600', letterSpacing: 0 },
+  separator: { height: 1, backgroundColor: '#35483a', marginTop: 22, marginBottom: 10 },
+  metric: { color: '#f3f7f4', fontSize: 30, fontWeight: '700', marginTop: 6 },
   error: { color: '#ffb4ab', marginVertical: 12 },
-  button: { backgroundColor: '#304538', borderRadius: 12, padding: 14, marginTop: 12 },
-  buttonText: { color: '#c9f4d5', fontWeight: '700', textAlign: 'center' },
-  note: { color: '#b4c1b8', marginTop: 24, lineHeight: 21 },
+  button: { backgroundColor: '#b7f28d', borderRadius: 15, padding: 16, marginTop: 10 },
+  buttonText: { color: '#15271a', fontWeight: '800', textAlign: 'center' },
+  noteRow: { flexDirection: 'row', gap: 9, marginTop: 24, alignItems: 'flex-start' },
+  note: { color: '#9aada0', lineHeight: 21, flex: 1 },
 });

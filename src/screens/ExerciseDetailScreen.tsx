@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation/AppNavigator';
 import { useAppDispatch, useAppSelector } from '../store/store';
@@ -26,6 +27,7 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
   }, [exercise.id, retry]);
 
   return <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <View style={styles.iconBox}><Ionicons name="barbell-outline" color="#b7f28d" size={30} /></View>
     <Text style={styles.title}>{exercise.name}</Text>
     <Text style={styles.category}>{exercise.category}</Text>
     <Pressable accessibilityRole="button" disabled={added} style={[styles.button, added && styles.disabled]} onPress={() => dispatch(addExercise(exercise))}>
@@ -40,14 +42,15 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#101513' },
+  page: { flex: 1, backgroundColor: '#101713' },
   content: { padding: 24, paddingBottom: 40 },
-  title: { color: '#f3f7f4', fontSize: 28, fontWeight: '700' },
+  title: { color: '#f3f7f4', fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
+  iconBox: { width: 60, height: 60, backgroundColor: '#263c2d', borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
   category: { color: '#9ce5b0', marginTop: 8 },
   heading: { color: '#f3f7f4', fontSize: 20, fontWeight: '700', marginVertical: 20 },
   body: { color: '#c2cec5', fontSize: 16, lineHeight: 25 },
   credit: { color: '#829388', fontSize: 12, marginTop: 24 },
-  button: { backgroundColor: '#304538', borderRadius: 12, padding: 14, marginTop: 20, alignSelf: 'flex-start' },
-  buttonText: { color: '#c9f4d5', fontWeight: '700' },
+  button: { backgroundColor: '#b7f28d', borderRadius: 14, padding: 16, marginTop: 20, alignSelf: 'flex-start' },
+  buttonText: { color: '#15271a', fontWeight: '800' },
   disabled: { opacity: 0.5 },
 });
