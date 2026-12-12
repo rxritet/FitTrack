@@ -3,6 +3,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { DiaryScreen, ExercisesScreen, TimerScreen, WorkoutScreen } from '../screens/Screens';
 import { RunScreen } from '../screens/RunScreen';
 import { ExerciseDetailScreen } from '../screens/ExerciseDetailScreen';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export type RootStackParams = {
   Main: undefined;
@@ -16,13 +18,21 @@ const Tabs = createBottomTabNavigator<TabParams>();
 const Stack = createNativeStackNavigator<RootStackParams>();
 
 function MainTabs() {
+  const insets = useSafeAreaInsets();
   return (
-    <Tabs.Navigator screenOptions={{
+    <Tabs.Navigator screenOptions={({ route }) => ({
       headerShown: false,
-      tabBarStyle: { backgroundColor: '#1d2621', borderTopColor: '#344238' },
-      tabBarActiveTintColor: '#9ce5b0',
-      tabBarInactiveTintColor: '#87958b',
-    }}>
+      tabBarStyle: { backgroundColor: '#141d19', borderTopColor: '#2b3930', height: 62 + Math.max(insets.bottom, 8), paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8) },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+      tabBarActiveTintColor: '#b7f28d',
+      tabBarInactiveTintColor: '#829288',
+      tabBarIcon: ({ color, size, focused }) => {
+        const icon = route.name === 'Exercises' ? (focused ? 'grid' : 'grid-outline')
+          : route.name === 'Workout' ? (focused ? 'barbell' : 'barbell-outline')
+          : (focused ? 'journal' : 'journal-outline');
+        return <Ionicons name={icon} color={color} size={size} />;
+      },
+    })}>
       <Tabs.Screen name="Exercises" component={ExercisesScreen} options={{ title: 'Упражнения' }} />
       <Tabs.Screen name="Workout" component={WorkoutScreen} options={{ title: 'Тренировка' }} />
       <Tabs.Screen name="Diary" component={DiaryScreen} options={{ title: 'Дневник' }} />
