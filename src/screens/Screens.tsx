@@ -8,13 +8,14 @@ import { useAppDispatch, useAppSelector } from '../store/store';
 import { addExercise, changeValue, removeExercise, startWorkout, completeSet, pauseRest, resumeRest, endRest, finishWorkout } from '../store/workoutSlice';
 import { loadWorkouts, saveWorkout, type WorkoutRecord } from '../services/workoutStorage';
 import { loadRuns, type RunRecord } from '../services/runStorage';
+import { Ionicons } from '@expo/vector-icons';
 
 function Header({ title }: { title: string }) {
-  return <View><Text style={styles.eyebrow}>FITTRACK</Text><Text style={styles.title}>{title}</Text></View>;
+  return <View style={styles.header}><View><Text style={styles.eyebrow}>FITTRACK</Text><Text style={styles.title}>{title}</Text></View><View style={styles.headerMark}><Ionicons name="fitness-outline" size={23} color="#b7f28d" /></View></View>;
 }
 
-function Action({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
+function Action({ label, onPress, disabled = false, primary = false, accessibilityLabel }: { label: string; onPress: () => void; disabled?: boolean; primary?: boolean; accessibilityLabel?: string }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, primary && styles.buttonPrimary, disabled && styles.disabled, pressed && styles.pressed]}><Text style={[styles.buttonText, primary && styles.buttonTextPrimary]}>{label}</Text></Pressable>;
 }
 
 const categories = [
@@ -36,17 +37,18 @@ export function ExercisesScreen() {
     <View style={styles.page}>
       <Header title="Упражнения" />
       <View style={styles.filters}><ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {categories.map((entry) => <Pressable key={String(entry.id)} accessibilityRole="button" accessibilityState={{ selected: requestedCategory === entry.id }} onPress={() => { void dispatch(loadExercises({ offset: 0, category: entry.id })); }} style={[styles.filter, requestedCategory === entry.id && styles.filterSelected]}><Text style={styles.buttonText}>{entry.name}</Text></Pressable>)}
+        {categories.map((entry) => <Pressable key={String(entry.id)} accessibilityRole="button" accessibilityState={{ selected: requestedCategory === entry.id }} onPress={() => { void dispatch(loadExercises({ offset: 0, category: entry.id })); }} style={[styles.filter, requestedCategory === entry.id && styles.filterSelected]}><Text style={[styles.filterText, requestedCategory === entry.id && styles.filterTextSelected]}>{entry.name}</Text></Pressable>)}
       </ScrollView></View>
       {loading && visibleItems.length === 0 ? <ActivityIndicator color="#9ce5b0" /> : (
         <FlatList
           data={visibleItems}
+          contentContainerStyle={styles.listContent}
           keyExtractor={(item) => String(item.id)}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void dispatch(loadExercises({ offset, category })); }} tintColor="#9ce5b0" />}
           ListEmptyComponent={<Text style={styles.description}>{error ?? 'Упражнения не найдены.'}</Text>}
           renderItem={({ item }) => {
             const added = selected.some((entry) => entry.id === item.id);
-            return <View style={styles.card}><Text style={styles.cardTitle}>{item.name}</Text><Text style={styles.description}>{category === null ? item.category : categories.find((entry) => entry.id === category)?.name ?? item.category}</Text><View style={styles.row}><Action label="Описание" onPress={() => navigation.navigate('ExerciseDetail', item)} /><Action label={added ? 'Добавлено' : 'Добавить'} disabled={added} onPress={() => dispatch(addExercise(item))} /></View></View>;
+            return <View style={styles.card}><View style={styles.exerciseTop}><View style={styles.iconBox}><Ionicons name="barbell-outline" size={24} color="#b7f28d" /></View><View style={styles.exerciseTitle}><Text style={styles.categoryLabel}>{category === null ? item.category : categories.find((entry) => entry.id === category)?.name ?? item.category}</Text><Text style={styles.cardTitle}>{item.name}</Text></View></View><View style={styles.cardActions}><Action label="Описание" onPress={() => navigation.navigate('ExerciseDetail', item)} /><Action label={added ? 'Добавлено ✓' : '+ Добавить'} primary={!added} disabled={added} onPress={() => dispatch(addExercise(item))} /></View></View>;
           }}
           ListFooterComponent={<View>
             {error && <View><Text style={styles.description}>{visibleItems.length ? error : ''}</Text><Action label="Повторить" onPress={() => { void dispatch(loadExercises({ offset: requestedOffset, category: requestedCategory })); }} /></View>}
@@ -72,23 +74,24 @@ export function WorkoutScreen() {
       <Header title="Тренировка" />
       <FlatList
         data={exercises}
+        contentContainerStyle={styles.listContent}
         keyExtractor={(item) => String(item.id)}
         ListEmptyComponent={<Text style={styles.description}>Добавьте упражнения из справочника, чтобы составить тренировку.</Text>}
-        ListHeaderComponent={<View><Action label="Начать пробежку" onPress={() => navigation.navigate('Run')} /><Action label={active ? 'Продолжить тренировку' : 'Начать тренировку'} disabled={!active && exercises.length === 0} onPress={() => {
+        ListHeaderComponent={<View><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Run')} style={styles.runCard}><View style={styles.runIcon}><Ionicons name="navigate-outline" size={23} color="#17261a" /></View><View style={styles.runContent}><Text style={styles.runTitle}>Пробежка</Text><Text style={styles.runCaption}>Время и дистанция с GPS</Text></View><Ionicons name="arrow-forward" size={22} color="#17261a" /></Pressable><View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>Моя тренировка</Text><Text style={styles.description}>{exercises.length} упр. в плане</Text></View><Ionicons name="barbell-outline" size={23} color="#b7f28d" /></View><Action label={active ? 'Продолжить тренировку' : 'Начать тренировку'} primary disabled={!active && exercises.length === 0} onPress={() => {
           const id = active?.id ?? String(Date.now());
           if (!active) dispatch(startWorkout({ id, startedAt: Number(id) }));
           navigation.navigate('Timer', { mode: 'workout', sessionId: id });
         }} /></View>}
         renderItem={({ item }) => (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{item.name}</Text>
+            <View style={styles.exerciseTop}><View style={styles.iconBox}><Ionicons name="barbell-outline" size={22} color="#b7f28d" /></View><Text style={[styles.cardTitle, styles.exerciseTitle]}>{item.name}</Text></View>
             {(['sets', 'reps', 'restSeconds'] as const).map((field) => (
               <View style={styles.row} key={field}>
                 <Text style={styles.description}>{field === 'sets' ? 'Подходы' : field === 'reps' ? 'Повторения' : 'Отдых, сек'}</Text>
                 <View style={styles.row}>
-                  <Action label="−" onPress={() => dispatch(changeValue({ id: item.id, field, delta: -1 }))} />
+                  <Action label="−" accessibilityLabel={`Уменьшить ${field === 'sets' ? 'количество подходов' : field === 'reps' ? 'количество повторений' : 'время отдыха'} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: -1 }))} />
                   <Text style={styles.value}>{item[field]}</Text>
-                  <Action label="+" onPress={() => dispatch(changeValue({ id: item.id, field, delta: 1 }))} />
+                  <Action label="+" accessibilityLabel={`Увеличить ${field === 'sets' ? 'количество подходов' : field === 'reps' ? 'количество повторений' : 'время отдыха'} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: 1 }))} />
                 </View>
               </View>
             ))}
@@ -123,9 +126,10 @@ export function DiaryScreen() {
   return <View style={styles.page}>
     <Header title="Дневник" />
     {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
-      <FlatList data={records} keyExtractor={(item) => item.kind + item.value.id}
+      <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
         ListEmptyComponent={<Text style={styles.description}>Завершённых тренировок и пробежек пока нет.</Text>}
         renderItem={({ item }) => <View style={styles.card}>
+          <View style={styles.recordIcon}><Ionicons name={item.kind === 'run' ? 'navigate-outline' : 'barbell-outline'} size={22} color="#b7f28d" /></View>
           <Text style={styles.cardTitle}>{item.kind === 'run' ? 'Пробежка' : 'Силовая тренировка'}</Text>
           <Text style={styles.description}>{new Date(item.value.finishedAt).toLocaleString()} · {Math.max(1, Math.ceil((item.kind === 'run' ? item.value.durationMs : item.value.finishedAt - item.value.startedAt) / 60000))} мин</Text>
           {item.kind === 'run' ? <Text style={styles.description}>{(item.value.distanceMeters / 1000).toFixed(2)} км</Text> : <>
@@ -183,11 +187,11 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
         <Text style={styles.description}>Упражнение {active.exerciseIndex + 1} из {active.exercises.length}</Text>
         <Text style={styles.description}>Выполнено подходов {active.completedSets} из {exercise.sets} · {exercise.reps} повторений</Text>
         {resting ? <>
-          <Text style={styles.cardTitle}>Отдых {Math.ceil(remaining / 1000)} сек</Text>
+          <Text style={styles.timerLabel}>ОТДЫХ</Text><Text style={styles.timerValue}>{Math.floor(Math.ceil(remaining / 1000) / 60)}:{String(Math.ceil(remaining / 1000) % 60).padStart(2, '0')}</Text>
           <View style={styles.progress}><Animated.View style={[styles.progressFill, { transform: [{ scaleX: scale }] }]} /></View>
           <Action label={active.pausedRemaining !== null ? 'Продолжить отдых' : 'Пауза'} onPress={() => { const time = Date.now(); setNow(time); dispatch(active.pausedRemaining !== null ? resumeRest(time) : pauseRest(time)); }} />
           <Action label="Пропустить отдых" onPress={() => dispatch(endRest())} />
-        </> : <Action label="Подход выполнен" onPress={() => { const time = Date.now(); setNow(time); dispatch(completeSet(time)); }} />}
+        </> : <Action primary label="Подход выполнен" onPress={() => { const time = Date.now(); setNow(time); dispatch(completeSet(time)); }} />}
       </View>
       <Action label="Отменить тренировку" onPress={() => Alert.alert('Отменить тренировку?', 'Прогресс текущей тренировки будет удалён.', [{ text: 'Продолжить', style: 'cancel' }, { text: 'Отменить тренировку', style: 'destructive', onPress: () => { dispatch(finishWorkout()); navigation.goBack(); } }])} />
     </View>
@@ -195,20 +199,43 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#101513', paddingHorizontal: 24, paddingTop: 48 },
-  eyebrow: { color: '#9ce5b0', fontSize: 12, fontWeight: '700', letterSpacing: 2 },
-  title: { color: '#f3f7f4', fontSize: 34, fontWeight: '700', marginTop: 12, marginBottom: 28 },
-  card: { backgroundColor: '#1d2621', borderRadius: 20, padding: 20, marginBottom: 12 },
-  cardTitle: { color: '#f3f7f4', fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  description: { color: '#b4c1b8', fontSize: 15, lineHeight: 24 },
-  button: { backgroundColor: '#304538', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, marginVertical: 8, alignSelf: 'flex-start' },
+  page: { flex: 1, backgroundColor: '#101713', paddingHorizontal: 22, paddingTop: 24 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
+  headerMark: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#213227', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#344a3b' },
+  eyebrow: { color: '#a7de8a', fontSize: 11, fontWeight: '800', letterSpacing: 2.3 },
+  title: { color: '#f3f7f4', fontSize: 32, fontWeight: '800', marginTop: 8, letterSpacing: -0.7 },
+  listContent: { paddingBottom: 30 },
+  card: { backgroundColor: '#1b2720', borderRadius: 22, padding: 18, marginBottom: 12, borderColor: '#2a3b30', borderWidth: 1 },
+  cardTitle: { color: '#f3f7f4', fontSize: 17, lineHeight: 23, fontWeight: '700', marginBottom: 4 },
+  description: { color: '#a9b9ad', fontSize: 14, lineHeight: 22 },
+  button: { backgroundColor: '#2b3d30', paddingHorizontal: 15, paddingVertical: 11, borderRadius: 12, marginVertical: 8, alignSelf: 'flex-start', minHeight: 42, justifyContent: 'center' },
+  buttonPrimary: { backgroundColor: '#b7f28d' },
+  buttonTextPrimary: { color: '#16251a' },
+  pressed: { opacity: 0.75 },
   disabled: { opacity: 0.4 },
-  buttonText: { color: '#c9f4d5', fontWeight: '600' },
+  buttonText: { color: '#d2e8d6', fontWeight: '700', fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   value: { color: '#f3f7f4', minWidth: 32, textAlign: 'center' },
   progress: { height: 6, backgroundColor: '#344238', borderRadius: 3, overflow: 'hidden', marginTop: 10 },
   progressFill: { height: 6, backgroundColor: '#9ce5b0' },
-  filters: { height: 52, marginBottom: 12 },
-  filter: { backgroundColor: '#1d2621', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, marginRight: 8, alignSelf: 'flex-start' },
-  filterSelected: { backgroundColor: '#476e53' },
+  filters: { height: 50, marginBottom: 14 },
+  filter: { backgroundColor: '#1c2820', paddingHorizontal: 17, paddingVertical: 10, borderRadius: 20, marginRight: 8, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#2b3c30' },
+  filterSelected: { backgroundColor: '#b7f28d', borderColor: '#b7f28d' },
+  filterText: { color: '#afbeb2', fontWeight: '600', fontSize: 13 },
+  filterTextSelected: { color: '#17251a', fontWeight: '700' },
+  exerciseTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  exerciseTitle: { flex: 1 },
+  iconBox: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#304437' },
+  categoryLabel: { color: '#a7de8a', fontSize: 12, fontWeight: '700', marginBottom: 5 },
+  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 6 },
+  runCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#b7f28d', borderRadius: 22, padding: 19, marginBottom: 25 },
+  runIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#d2f9b4' },
+  runContent: { flex: 1 },
+  runTitle: { color: '#15271a', fontSize: 19, fontWeight: '800' },
+  runCaption: { color: '#36563c', fontSize: 13, marginTop: 4 },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: { color: '#f3f7f4', fontSize: 21, fontWeight: '700', marginBottom: 4 },
+  recordIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#304437', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  timerLabel: { color: '#a7de8a', fontWeight: '700', letterSpacing: 1.4, marginTop: 22 },
+  timerValue: { color: '#f3f7f4', fontSize: 48, fontWeight: '800', marginVertical: 8 },
 });
