@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type Coordinates = { latitude: number; longitude: number };
 export type RunRecord = { id: string; startedAt: number; finishedAt: number; durationMs: number; distanceMeters: number; start: Coordinates; finish: Coordinates };
-const prefix = '@fittrack/run/';
+const prefixFor = (email: string) => `@fittrack/account/${encodeURIComponent(email)}/run/`;
 
 function validCoordinates(value: unknown): value is Coordinates {
   if (typeof value !== 'object' || value === null) return false;
@@ -31,9 +31,9 @@ export function distanceBetween(a: Coordinates, b: Coordinates): number {
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(value)));
 }
 
-export async function saveRun(record: RunRecord): Promise<void> {
+export async function saveRun(email: string, record: RunRecord): Promise<void> {
   if (!validRecord(record)) throw new Error('Некорректная пробежка');
-  const key = prefix + record.id;
+  const key = prefixFor(email) + record.id;
   const existing = await AsyncStorage.getItem(key);
   if (existing !== null) {
     const parsed: unknown = JSON.parse(existing);
@@ -43,7 +43,8 @@ export async function saveRun(record: RunRecord): Promise<void> {
   await AsyncStorage.setItem(key, JSON.stringify(record));
 }
 
-export async function loadRuns(): Promise<RunRecord[]> {
+export async function loadRuns(email: string): Promise<RunRecord[]> {
+  const prefix = prefixFor(email);
   const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(prefix));
   const items = await AsyncStorage.multiGet(keys);
   return items.map(([key, value]) => {

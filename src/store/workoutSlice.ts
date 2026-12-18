@@ -17,6 +17,7 @@ const workoutSlice = createSlice({
   name: 'workout',
   initialState,
   reducers: {
+    resetWorkout() { return initialState; },
     startWorkout(state, action: PayloadAction<{ id: string; startedAt: number }>) {
       if (state.exercises.length && !state.active) {
         state.active = { ...action.payload, finishedAt: null, exercises: state.exercises.map((exercise) => ({ ...exercise })), exerciseIndex: 0, completedSets: 0, restUntil: null, pausedRemaining: null, restDuration: 0 };
@@ -79,5 +80,5 @@ const workoutSlice = createSlice({
     },
   },
 });
-export const { addExercise, removeExercise, changeValue, startWorkout, completeSet, pauseRest, resumeRest, endRest, finishWorkout } = workoutSlice.actions;
+export const { resetWorkout, addExercise, removeExercise, changeValue, startWorkout, completeSet, pauseRest, resumeRest, endRest, finishWorkout } = workoutSlice.actions;
 export default workoutSlice.reducer;

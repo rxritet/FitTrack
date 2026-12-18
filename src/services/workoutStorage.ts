@@ -8,7 +8,7 @@ export type WorkoutRecord = {
   exercises: PlannedExercise[];
 };
 
-const prefix = '@fittrack/workout/';
+const prefixFor = (email: string) => `@fittrack/account/${encodeURIComponent(email)}/workout/`;
 
 function isRecord(value: unknown): value is WorkoutRecord {
   if (typeof value !== 'object' || value === null) return false;
@@ -26,9 +26,9 @@ function isRecord(value: unknown): value is WorkoutRecord {
     });
 }
 
-export async function saveWorkout(record: WorkoutRecord): Promise<void> {
+export async function saveWorkout(email: string, record: WorkoutRecord): Promise<void> {
   if (!isRecord(record)) throw new Error('Некорректная запись тренировки');
-  const key = prefix + record.id;
+  const key = prefixFor(email) + record.id;
   const existing = await AsyncStorage.getItem(key);
   if (existing !== null) {
     const parsed: unknown = JSON.parse(existing);
@@ -38,7 +38,8 @@ export async function saveWorkout(record: WorkoutRecord): Promise<void> {
   await AsyncStorage.setItem(key, JSON.stringify(record));
 }
 
-export async function loadWorkouts(): Promise<WorkoutRecord[]> {
+export async function loadWorkouts(email: string): Promise<WorkoutRecord[]> {
+  const prefix = prefixFor(email);
   const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(prefix));
   const values = await AsyncStorage.multiGet(keys);
   return values.map(([key, value]) => {

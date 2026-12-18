@@ -6,10 +6,12 @@ import * as Location from 'expo-location';
 import type { RootStackParams } from '../navigation/AppNavigator';
 import { distanceBetween, saveRun, type Coordinates, type RunRecord } from '../services/runStorage';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../services/authContext';
 
 type Status = 'ready' | 'starting' | 'running' | 'paused' | 'finished';
 
 export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams, 'Run'>) {
+  const { email } = useAuth();
   const [status, setStatus] = useState<Status>('ready');
   const [error, setError] = useState('');
   const [distance, setDistance] = useState(0);
@@ -122,7 +124,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     setSaving(true);
     setError('');
     try {
-      await saveRun(finished.current);
+      await saveRun(email, finished.current);
       leaving.current = true;
       navigation.goBack();
     } catch {

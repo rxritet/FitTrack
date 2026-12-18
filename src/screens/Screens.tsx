@@ -9,6 +9,7 @@ import { addExercise, changeValue, removeExercise, startWorkout, completeSet, pa
 import { loadWorkouts, saveWorkout, type WorkoutRecord } from '../services/workoutStorage';
 import { loadRuns, type RunRecord } from '../services/runStorage';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../services/authContext';
 
 function Header({ title }: { title: string }) {
   return <View style={styles.header}><View><Text style={styles.eyebrow}>FITTRACK</Text><Text style={styles.title}>{title}</Text></View><View style={styles.headerMark}><Ionicons name="fitness-outline" size={23} color="#b7f28d" /></View></View>;
@@ -104,6 +105,7 @@ export function WorkoutScreen() {
 }
 
 export function DiaryScreen() {
+  const { email, signOut } = useAuth();
   const [records, setRecords] = useState<({ kind: 'workout'; value: WorkoutRecord } | { kind: 'run'; value: RunRecord })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -113,7 +115,7 @@ export function DiaryScreen() {
     let current = true;
     setLoading(true);
     setError(false);
-    Promise.all([loadWorkouts(), loadRuns()]).then(([workouts, runs]) => {
+    Promise.all([loadWorkouts(email), loadRuns(email)]).then(([workouts, runs]) => {
       if (current) setRecords([
         ...workouts.map((value) => ({ kind: 'workout' as const, value })),
         ...runs.map((value) => ({ kind: 'run' as const, value })),
@@ -122,9 +124,10 @@ export function DiaryScreen() {
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [revision]));
+  }, [revision, email]));
   return <View style={styles.page}>
     <Header title="Дневник" />
+    <Text style={styles.description}>{email}</Text><Action label="Выйти из аккаунта" onPress={() => { void signOut().catch(() => Alert.alert('Ошибка', 'Не удалось выйти из аккаунта.')); }} />
     {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
       <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
         ListEmptyComponent={<Text style={styles.description}>Завершённых тренировок и пробежек пока нет.</Text>}
@@ -141,6 +144,7 @@ export function DiaryScreen() {
 }
 
 export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootStackParams, 'Timer'>) {
+  const { email } = useAuth();
   const dispatch = useAppDispatch();
   const active = useAppSelector((state) => state.workout.active);
   const [now, setNow] = useState(Date.now());
@@ -173,7 +177,7 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
     savingRef.current = true;
     setSaving(true);
     setSaveError(false);
-    saveWorkout({ id: active.id, startedAt: active.startedAt, finishedAt: active.finishedAt, exercises: active.exercises })
+    saveWorkout(email, { id: active.id, startedAt: active.startedAt, finishedAt: active.finishedAt, exercises: active.exercises })
       .then(() => { dispatch(finishWorkout()); navigation.goBack(); })
       .catch(() => setSaveError(true))
       .finally(() => { savingRef.current = false; setSaving(false); });
