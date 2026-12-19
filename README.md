@@ -26,6 +26,13 @@ FitTrack помогает составить программу из упраж�
    npx expo start
    ```
 
+   В Windows PowerShell для установки и запуска используйте `npm.cmd`.
+
+   ```powershell
+   npm.cmd ci
+   npm.cmd start
+   ```
+
 3. Подключите компьютер и телефон к одной сети Wi-Fi. На Android откройте **Expo Go** и отсканируйте QR-код из терминала. На iPhone отсканируйте QR-код приложением «Камера» и откройте ссылку в Expo Go. Для запуска на эмуляторе Android нажмите `a` в терминале.
 
 На физическом iPhone войдите в один и тот же аккаунт Expo в Expo Go и в терминале через `npx expo login`.
@@ -36,6 +43,8 @@ FitTrack помогает составить программу из упраж�
 npx expo start --tunnel
 ```
 
+В Windows PowerShell команда для запуска через туннель — `npx.cmd expo start --tunnel`.
+
 Для записи пробежки разрешите доступ к геолокации. При сворачивании приложения запись ставится на паузу.
 
 ## Тесты
@@ -45,6 +54,8 @@ npx expo start --tunnel
 ```bash
 npm test
 ```
+
+В Windows PowerShell запустите тесты командой `npm.cmd test`.
 
 ## Android APK
 
