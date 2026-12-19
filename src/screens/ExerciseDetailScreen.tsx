@@ -28,14 +28,14 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
 
   return <ScrollView style={styles.page} contentContainerStyle={styles.content}>
     <View style={styles.iconBox}><Ionicons name="barbell-outline" color="#b7f28d" size={30} /></View>
-    <Text style={styles.title}>{exercise.name}</Text>
+    <Text accessibilityRole="header" style={styles.title}>{exercise.name}</Text>
     <Text style={styles.category}>{exercise.category}</Text>
     <Pressable accessibilityRole="button" disabled={added} style={[styles.button, added && styles.disabled]} onPress={() => dispatch(addExercise(exercise))}>
       <Text style={styles.buttonText}>{added ? 'Добавлено в тренировку' : 'Добавить в тренировку'}</Text>
     </Pressable>
-    <Text style={styles.heading}>Описание</Text>
-    {loading ? <ActivityIndicator color="#9ce5b0" /> : error ?
-      <><Text style={styles.body}>Не удалось загрузить описание.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => setRetry((value) => value + 1)}><Text style={styles.buttonText}>Повторить</Text></Pressable></> :
+    <Text accessibilityRole="header" style={styles.heading}>Описание</Text>
+    {loading ? <ActivityIndicator accessible accessibilityRole="progressbar" accessibilityLabel="Загрузка описания упражнения" color="#9ce5b0" /> : error ?
+      <><Text accessibilityRole="alert" style={styles.body}>Не удалось загрузить описание.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => setRetry((value) => value + 1)}><Text style={styles.buttonText}>Повторить</Text></Pressable></> :
       <><Text style={styles.body}>{detail?.description || 'Описание для этого упражнения отсутствует.'}</Text>
       {detail?.author ? <Text style={styles.credit}>Источник: Wger · {detail.author}{detail.license ? ` · ${detail.license}` : ''}</Text> : null}</>}
   </ScrollView>;
