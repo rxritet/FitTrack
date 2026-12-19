@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { RootStackParams } from '../navigation/AppNavigator';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { RootStackParams, TabParams } from '../navigation/AppNavigator';
 import { categories, exerciseName } from '../services/exercises';
 import { loadExercises } from '../store/exercisesSlice';
 import { useAppDispatch, useAppSelector } from '../store/store';
@@ -168,14 +169,23 @@ export function ProfileScreen() {
   </View>;
 }
 
-export function DiaryScreen() {
+export function DiaryScreen({ navigation }: BottomTabScreenProps<TabParams, 'Diary'>) {
   const { records, loading, error, setRevision } = useDiary();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   return <View style={styles.page}>
     <Header title="Дневник" />
     {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
       <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
-        ListEmptyComponent={<Text style={styles.description}>Завершённых тренировок и пробежек пока нет.</Text>}
+        ListEmptyComponent={
+          <View style={styles.card}>
+            <View style={styles.recordIcon}>
+              <Ionicons name="journal-outline" size={22} color="#b7f28d" />
+            </View>
+            <Text accessibilityRole="header" style={styles.cardTitle}>Пока нет записей</Text>
+            <Text style={styles.description}>Сохраните результат тренировки или пробежки, чтобы он появился здесь.</Text>
+            <Action label="Перейти к тренировке" primary onPress={() => navigation.navigate('Workout')} />
+          </View>
+        }
         renderItem={({ item }) => <View style={styles.card}>
           <View style={styles.recordIcon}><Ionicons name={item.kind === 'run' ? 'navigate-outline' : 'barbell-outline'} size={22} color="#b7f28d" /></View>
           <Text style={styles.cardTitle}>{item.kind === 'run' ? 'Пробежка' : 'Силовая тренировка'}</Text>

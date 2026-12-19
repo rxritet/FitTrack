@@ -13,7 +13,7 @@ export type RootStackParams = {
   ExerciseDetail: { id: number; name: string; category: string };
 };
 
-type TabParams = { Exercises: undefined; Workout: undefined; Diary: undefined; Profile: undefined };
+export type TabParams = { Exercises: undefined; Workout: undefined; Diary: undefined; Profile: undefined };
 const Tabs = createBottomTabNavigator<TabParams>();
 const Stack = createNativeStackNavigator<RootStackParams>();
 
