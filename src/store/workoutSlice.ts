@@ -29,13 +29,13 @@ const workoutSlice = createSlice({
       const exercise = active.exercises[active.exerciseIndex];
       if (!exercise) return;
       active.completedSets += 1;
-      const restSeconds = exercise.restSeconds;
+      const restSeconds = active.completedSets >= exercise.sets ? exercise.nextRestSeconds : exercise.restSeconds;
       if (active.completedSets >= exercise.sets) {
         active.exerciseIndex += 1;
         active.completedSets = 0;
       }
       if (active.exerciseIndex >= active.exercises.length) active.finishedAt = action.payload;
-      if (active.exerciseIndex < active.exercises.length) {
+      if (restSeconds > 0 && active.exerciseIndex < active.exercises.length) {
         active.restDuration = restSeconds * 1000;
         active.restUntil = action.payload + active.restDuration;
       }
@@ -63,19 +63,19 @@ const workoutSlice = createSlice({
     finishWorkout(state) { state.active = null; },
     addExercise(state, action: PayloadAction<Exercise>) {
       if (!state.exercises.some((exercise) => exercise.id === action.payload.id)) {
-        state.exercises.push({ ...action.payload, sets: 3, reps: 10, restSeconds: 60 });
+        state.exercises.push({ ...action.payload, sets: 3, reps: 10, restSeconds: 60, nextRestSeconds: 90 });
       }
     },
     removeExercise(state, action: PayloadAction<number>) {
       state.exercises = state.exercises.filter((exercise) => exercise.id !== action.payload);
     },
-    changeValue(state, action: PayloadAction<{ id: number; field: 'sets' | 'reps' | 'restSeconds'; delta: number }>) {
+    changeValue(state, action: PayloadAction<{ id: number; field: 'sets' | 'reps' | 'restSeconds' | 'nextRestSeconds'; delta: number }>) {
       const exercise = state.exercises.find((item) => item.id === action.payload.id);
       if (exercise) {
         const { field, delta } = action.payload;
-        const step = field === 'restSeconds' ? 15 : 1;
-        const max = field === 'restSeconds' ? 600 : 100;
-        exercise[field] = Math.min(max, Math.max(step, exercise[field] + delta * step));
+        const rest = field === 'restSeconds' || field === 'nextRestSeconds';
+        const value = exercise[field] + delta * (rest ? 15 : 1);
+        exercise[field] = Math.min(rest ? 600 : 100, Math.max(rest ? 0 : 1, value));
       }
     },
   },

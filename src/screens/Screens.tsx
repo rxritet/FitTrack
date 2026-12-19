@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Animated, FlatList, Pressable, RefreshControl
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation/AppNavigator';
+import { categories, exerciseName } from '../services/exercises';
 import { loadExercises } from '../store/exercisesSlice';
 import { useAppDispatch, useAppSelector } from '../store/store';
 import { addExercise, changeValue, removeExercise, startWorkout, completeSet, pauseRest, resumeRest, endRest, finishWorkout } from '../store/workoutSlice';
@@ -19,11 +20,7 @@ function Action({ label, onPress, disabled = false, primary = false, accessibili
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, primary && styles.buttonPrimary, disabled && styles.disabled, pressed && styles.pressed]}><Text style={[styles.buttonText, primary && styles.buttonTextPrimary]}>{label}</Text></Pressable>;
 }
 
-const categories = [
-  { id: null, name: 'Все' }, { id: 10, name: 'Пресс' }, { id: 8, name: 'Руки' },
-  { id: 12, name: 'Спина' }, { id: 14, name: 'Икры' }, { id: 15, name: 'Кардио' },
-  { id: 11, name: 'Грудь' }, { id: 9, name: 'Ноги' }, { id: 13, name: 'Плечи' },
-];
+
 
 export function ExercisesScreen() {
   const dispatch = useAppDispatch();
@@ -65,6 +62,12 @@ export function ExercisesScreen() {
   );
 }
 
+const settings = [
+  ['sets', 'Подходы'], ['reps', 'Повторения'],
+  ['restSeconds', 'Между подходами, с'],
+  ['nextRestSeconds', 'До следующего упражнения, с'],
+] as const;
+
 export function WorkoutScreen() {
   const dispatch = useAppDispatch();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParams>>();
@@ -86,13 +89,13 @@ export function WorkoutScreen() {
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.exerciseTop}><View style={styles.iconBox}><Ionicons name="barbell-outline" size={22} color="#b7f28d" /></View><Text style={[styles.cardTitle, styles.exerciseTitle]}>{item.name}</Text></View>
-            {(['sets', 'reps', 'restSeconds'] as const).map((field) => (
+            {settings.map(([field, label]) => (
               <View style={styles.row} key={field}>
-                <Text style={styles.description}>{field === 'sets' ? 'Подходы' : field === 'reps' ? 'Повторения' : 'Отдых, сек'}</Text>
+                <Text style={[styles.description, { flex: 1 }]}>{label}</Text>
                 <View style={styles.row}>
-                  <Action label="−" accessibilityLabel={`Уменьшить ${field === 'sets' ? 'количество подходов' : field === 'reps' ? 'количество повторений' : 'время отдыха'} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: -1 }))} />
+                  <Action label="−" accessibilityLabel={`Уменьшить ${label.toLowerCase()} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: -1 }))} />
                   <Text style={styles.value}>{item[field]}</Text>
-                  <Action label="+" accessibilityLabel={`Увеличить ${field === 'sets' ? 'количество подходов' : field === 'reps' ? 'количество повторений' : 'время отдыха'} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: 1 }))} />
+                  <Action label="+" accessibilityLabel={`Увеличить ${label.toLowerCase()} для ${item.name}`} onPress={() => dispatch(changeValue({ id: item.id, field, delta: 1 }))} />
                 </View>
               </View>
             ))}
@@ -104,12 +107,11 @@ export function WorkoutScreen() {
   );
 }
 
-export function DiaryScreen() {
-  const { email, signOut } = useAuth();
+function useDiary() {
+  const { email } = useAuth();
   const [records, setRecords] = useState<({ kind: 'workout'; value: WorkoutRecord } | { kind: 'run'; value: RunRecord })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   useFocusEffect(useCallback(() => {
     let current = true;
@@ -125,9 +127,52 @@ export function DiaryScreen() {
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [revision, email]));
+  return { records, loading, error, setRevision };
+}
+
+export function ProfileScreen() {
+  const { email, signOut } = useAuth();
+  const { records, loading, error, setRevision } = useDiary();
+  const runs = records.filter(record => record.kind === 'run');
+  const kilometers = runs.reduce((sum, run) => sum + run.value.distanceMeters, 0) / 1000;
+  const stats = [
+    ['Силовые тренировки', records.length - runs.length],
+    ['Пробежки', runs.length],
+    ['Дистанция', kilometers.toFixed(2).replace('.', ',') + ' км'],
+  ] as const;
+  return <View style={styles.page}>
+    <Header title="Профиль" />
+    <ScrollView contentContainerStyle={styles.listContent}>
+      <View style={[styles.card, { alignItems: 'center', gap: 8 }]}>
+        <Ionicons name="person-circle" size={80} color="#b7f28d" />
+        <Text selectable style={styles.cardTitle}>{email}</Text>
+        <Text style={styles.description}>Данные хранятся на этом устройстве</Text>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>За всё время</Text>
+        {loading ? <ActivityIndicator color="#b7f28d" /> : error ? <>
+          <Text style={styles.description}>Не удалось загрузить статистику.</Text>
+          <Action label="Повторить" onPress={() => setRevision(v => v + 1)} />
+        </> : stats.map(([label, value]) => (
+          <View key={label} style={[styles.row, { marginTop: 16 }]}>
+            <Text style={[styles.description, { flex: 1 }]}>{label}</Text>
+            <Text style={styles.cardTitle}>{value}</Text>
+          </View>
+        ))}
+      </View>
+      <Action label="Выйти из аккаунта" onPress={() => Alert.alert('Выйти из аккаунта?', 'Текущий план и незавершённая тренировка будут сброшены.', [
+        { text: 'Отмена', style: 'cancel' },
+        { text: 'Выйти', style: 'destructive', onPress: () => { void signOut().catch(() => Alert.alert('Ошибка', 'Не удалось выйти из аккаунта.')); } },
+      ])} />
+    </ScrollView>
+  </View>;
+}
+
+export function DiaryScreen() {
+  const { records, loading, error, setRevision } = useDiary();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   return <View style={styles.page}>
     <Header title="Дневник" />
-    <Text style={styles.description}>{email}</Text><Action label="Выйти из аккаунта" onPress={() => { void signOut().catch(() => Alert.alert('Ошибка', 'Не удалось выйти из аккаунта.')); }} />
     {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
       <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
         ListEmptyComponent={<Text style={styles.description}>Завершённых тренировок и пробежек пока нет.</Text>}
@@ -137,7 +182,7 @@ export function DiaryScreen() {
           <Text style={styles.description}>{new Date(item.value.finishedAt).toLocaleString()} · {Math.max(1, Math.ceil((item.kind === 'run' ? item.value.durationMs : item.value.finishedAt - item.value.startedAt) / 60000))} мин</Text>
           {item.kind === 'run' ? <Text style={styles.description}>{(item.value.distanceMeters / 1000).toFixed(2)} км</Text> : <>
             <Action label={selectedId === item.value.id ? 'Скрыть детали' : 'Показать детали'} onPress={() => setSelectedId(selectedId === item.value.id ? null : item.value.id)} />
-            {selectedId === item.value.id && item.value.exercises.map((exercise) => <Text key={exercise.id} style={styles.description}>{exercise.name} · {exercise.sets} × {exercise.reps}</Text>)}
+            {selectedId === item.value.id && item.value.exercises.map((exercise) => <Text key={exercise.id} style={styles.description}>{exerciseName(exercise.id, exercise.name)} · {exercise.sets} × {exercise.reps}</Text>)}
           </>}
         </View>} />}
   </View>;
@@ -191,7 +236,7 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
         <Text style={styles.description}>Упражнение {active.exerciseIndex + 1} из {active.exercises.length}</Text>
         <Text style={styles.description}>Выполнено подходов {active.completedSets} из {exercise.sets} · {exercise.reps} повторений</Text>
         {resting ? <>
-          <Text style={styles.timerLabel}>ОТДЫХ</Text><Text style={styles.timerValue}>{Math.floor(Math.ceil(remaining / 1000) / 60)}:{String(Math.ceil(remaining / 1000) % 60).padStart(2, '0')}</Text>
+          <Text style={styles.timerLabel}>{active.completedSets === 0 ? 'ДО СЛЕДУЮЩЕГО УПРАЖНЕНИЯ' : 'ОТДЫХ МЕЖДУ ПОДХОДАМИ'}</Text><Text style={styles.timerValue}>{Math.floor(Math.ceil(remaining / 1000) / 60)}:{String(Math.ceil(remaining / 1000) % 60).padStart(2, '0')}</Text>
           <View style={styles.progress}><Animated.View style={[styles.progressFill, { transform: [{ scaleX: scale }] }]} /></View>
           <Action label={active.pausedRemaining !== null ? 'Продолжить отдых' : 'Пауза'} onPress={() => { const time = Date.now(); setNow(time); dispatch(active.pausedRemaining !== null ? resumeRest(time) : pauseRest(time)); }} />
           <Action label="Пропустить отдых" onPress={() => dispatch(endRest())} />

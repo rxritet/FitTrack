@@ -34,3 +34,27 @@ describe('Силовая тренировка', () => {
     expect(state.active).toMatchObject({ restUntil: 145_000, pausedRemaining: null });
   });
 });
+
+test('переход использует отдых завершённого упражнения из снимка плана', () => {
+  let state = workoutReducer(undefined, addExercise(exercise));
+  state = workoutReducer(state, addExercise({ ...exercise, id: 2 }));
+  state = workoutReducer(state, changeValue({ id: 1, field: 'sets', delta: -2 }));
+  state = workoutReducer(state, changeValue({ id: 1, field: 'nextRestSeconds', delta: 1 }));
+  state = workoutReducer(state, startWorkout({ id: 'two', startedAt: 0 }));
+  state = workoutReducer(state, changeValue({ id: 1, field: 'nextRestSeconds', delta: -1 }));
+  state = workoutReducer(state, completeSet(1000));
+  expect(state.active).toMatchObject({ exerciseIndex: 1, completedSets: 0, restUntil: 106000 });
+  state = workoutReducer(state, endRest());
+  expect(workoutReducer(state, completeSet(2000)).active?.restUntil).toBe(62000);
+});
+
+test('нулевые интервалы пропускают обе паузы', () => {
+  let state = workoutReducer(undefined, addExercise(exercise));
+  state = workoutReducer(state, addExercise({ ...exercise, id: 2 }));
+  for (const field of ['restSeconds', 'nextRestSeconds'] as const) {
+    state = workoutReducer(state, changeValue({ id: 1, field, delta: -100 }));
+  }
+  state = workoutReducer(state, startWorkout({ id: 'zero', startedAt: 0 }));
+  for (let time = 1; time <= 3; time++) state = workoutReducer(state, completeSet(time));
+  expect(state.active).toMatchObject({ exerciseIndex: 1, restUntil: null });
+});

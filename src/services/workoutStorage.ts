@@ -5,7 +5,7 @@ export type WorkoutRecord = {
   id: string;
   startedAt: number;
   finishedAt: number;
-  exercises: PlannedExercise[];
+  exercises: (Omit<PlannedExercise, 'nextRestSeconds'> & { nextRestSeconds?: number })[];
 };
 
 const prefixFor = (email: string) => `@fittrack/account/${encodeURIComponent(email)}/workout/`;
@@ -22,7 +22,8 @@ function isRecord(value: unknown): value is WorkoutRecord {
       const entry = exercise as Record<string, unknown>;
       return typeof entry.id === 'number' && typeof entry.name === 'string' &&
         typeof entry.category === 'string' && typeof entry.sets === 'number' &&
-        typeof entry.reps === 'number' && typeof entry.restSeconds === 'number';
+        typeof entry.reps === 'number' && typeof entry.restSeconds === 'number' &&
+        (entry.nextRestSeconds === undefined || (typeof entry.nextRestSeconds === 'number' && Number.isInteger(entry.nextRestSeconds) && entry.nextRestSeconds >= 0 && entry.nextRestSeconds <= 600));
     });
 }
 

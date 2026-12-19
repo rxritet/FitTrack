@@ -8,4 +8,5 @@ export type PlannedExercise = Exercise & {
   sets: number;
   reps: number;
   restSeconds: number;
+  nextRestSeconds: number;
 };

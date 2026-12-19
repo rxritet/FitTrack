@@ -1,6 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { DiaryScreen, ExercisesScreen, TimerScreen, WorkoutScreen } from '../screens/Screens';
+import { ProfileScreen, DiaryScreen, ExercisesScreen, TimerScreen, WorkoutScreen } from '../screens/Screens';
 import { RunScreen } from '../screens/RunScreen';
 import { ExerciseDetailScreen } from '../screens/ExerciseDetailScreen';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +13,7 @@ export type RootStackParams = {
   ExerciseDetail: { id: number; name: string; category: string };
 };
 
-type TabParams = { Exercises: undefined; Workout: undefined; Diary: undefined };
+type TabParams = { Exercises: undefined; Workout: undefined; Diary: undefined; Profile: undefined };
 const Tabs = createBottomTabNavigator<TabParams>();
 const Stack = createNativeStackNavigator<RootStackParams>();
 
@@ -29,6 +29,7 @@ function MainTabs() {
       tabBarIcon: ({ color, size, focused }) => {
         const icon = route.name === 'Exercises' ? (focused ? 'grid' : 'grid-outline')
           : route.name === 'Workout' ? (focused ? 'barbell' : 'barbell-outline')
+          : route.name === 'Profile' ? (focused ? 'person' : 'person-outline')
           : (focused ? 'journal' : 'journal-outline');
         return <Ionicons name={icon} color={color} size={size} />;
       },
@@ -36,6 +37,7 @@ function MainTabs() {
       <Tabs.Screen name="Exercises" component={ExercisesScreen} options={{ title: 'Упражнения' }} />
       <Tabs.Screen name="Workout" component={WorkoutScreen} options={{ title: 'Тренировка' }} />
       <Tabs.Screen name="Diary" component={DiaryScreen} options={{ title: 'Дневник' }} />
+      <Tabs.Screen name="Profile" component={ProfileScreen} options={{ title: 'Профиль' }} />
     </Tabs.Navigator>
   );
 }
