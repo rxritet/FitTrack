@@ -101,7 +101,7 @@ export async function fetchExercises(offset: number, category: number | null): P
     seenIds.add(item.id);
     return [{ id: item.id, name, category: categoryName(item.category) }];
   });
-  return { items, hasNext: typeof data.next === 'string' };
+  return { items, hasNext: typeof data.next === 'string' && data.next.trim() !== '' };
 }
 
 const movements: [RegExp, string][] = [
