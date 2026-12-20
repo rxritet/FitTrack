@@ -52,3 +52,9 @@ test('каталог пропускает упражнения с некорре
   jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ results })));
   expect((await fetchExercises(0, null)).items).toEqual([]);
 });
+
+test('каталог оставляет одну карточку для каждого ID на странице', async () => {
+  const results = [{ id: 9 }, { id: 9 }];
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ results })));
+  expect((await fetchExercises(0, null)).items.map(item => item.id)).toEqual([9]);
+});
