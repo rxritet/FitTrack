@@ -65,7 +65,8 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
       if (cancelled || runningSince.current === null || (location.coords.accuracy !== null && location.coords.accuracy > 50)) return;
       const point = { latitude: location.coords.latitude, longitude: location.coords.longitude };
       if (!validCoordinates(point)) return;
-      if (!first.current) { first.current = point; setHasFix(true); }
+      if (!first.current) first.current = point;
+      if (!previous.current) setHasFix(true);
       if (previous.current) {
         distanceRef.current += distanceBetween(previous.current, point);
         setDistance(distanceRef.current);
@@ -113,10 +114,21 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
       setError('Ожидаем координаты GPS. Продолжите запись и дождитесь сигнала.');
       return;
     }
-    finished.current = { id: String(startedAt.current), startedAt: startedAt.current, finishedAt: Date.now(),
+    const record: RunRecord = { id: String(startedAt.current), startedAt: startedAt.current, finishedAt: Date.now(),
       durationMs: elapsed.current, distanceMeters: distanceRef.current, start: first.current, finish: last.current };
-    setError('');
-    setStatus('finished');
+    const confirm = () => {
+      finished.current = record;
+      setError('');
+      setStatus('finished');
+    };
+    if (!hasFix) {
+      Alert.alert('Нет сигнала GPS', 'Для последнего участка нет координат. Время учтено, дистанция и финиш — по последней доступной точке.', [
+        { text: 'Остаться на паузе', style: 'cancel' },
+        { text: 'Завершить', onPress: confirm },
+      ]);
+      return;
+    }
+    confirm();
   }
 
   async function save() {
@@ -150,7 +162,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     {status === 'ready' && <Button title="Начать пробежку" onPress={() => { void start(); }} />}
     {status === 'starting' && <Text style={styles.label}>Запрашиваем доступ к геолокации…</Text>}
     {status === 'running' && <Button title="Пауза" onPress={pause} />}
-    {status === 'paused' && <Button title="Продолжить" onPress={() => { setError(''); previous.current = null; runningSince.current = Date.now(); setStatus('running'); }} />}
+    {status === 'paused' && <Button title="Продолжить" onPress={() => { setError(''); setHasFix(false); previous.current = null; runningSince.current = Date.now(); setStatus('running'); }} />}
     {(status === 'running' || status === 'paused') && <Button title="Завершить пробежку" onPress={finish} />}
     {status === 'finished' && <Button title={saving ? 'Сохранение…' : 'Сохранить в дневник'} disabled={saving} onPress={() => { void save(); }} />}
     <View style={styles.noteRow}><Ionicons name="information-circle-outline" size={19} color="#9aada0" /><Text style={styles.note}>Запись приостанавливается, когда приложение свёрнуто.</Text></View>
