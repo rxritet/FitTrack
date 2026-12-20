@@ -8,7 +8,10 @@ import { store } from '../src/store/store';
 import { addExercise, changeValue, completeSet, resetWorkout, startWorkout } from '../src/store/workoutSlice';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
-jest.mock('@react-navigation/native', () => ({}));
+let mockPreventRemove: boolean;
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (preventRemove: boolean) => { mockPreventRemove = preventRemove; },
+}));
 jest.mock('../src/services/authContext', () => ({ useAuth: () => ({ email: 'a@example.com' }) }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => ({ default: 'Pressable' }));
@@ -24,11 +27,16 @@ test('после сбоя сохранения можно подтвердить
   store.dispatch(changeValue({ id: 9, field: 'sets', delta: -2 }));
   store.dispatch(startWorkout({ id: 'one', startedAt: 1 }));
   store.dispatch(completeSet(2));
-  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('full'));
+  let failWrite!: (error: Error) => void;
+  const pendingWrite = new Promise<void>((_resolve, reject) => { failWrite = reject; });
+  jest.mocked(AsyncStorage.setItem).mockReturnValueOnce(pendingWrite);
   const buttons = () => root.container.queryAll(node => node.type === 'Pressable');
   try {
     await act(async () => { root.render(<Provider store={store}><TimerScreen {...props} /></Provider>); });
     await act(async () => { buttons()[0].props.onPress(); });
+    expect(mockPreventRemove).toBe(true);
+    await act(async () => { failWrite(new Error('full')); });
+    expect(mockPreventRemove).toBe(false);
     expect(JSON.stringify(root.container.toJSON())).toContain('Не удалось сохранить');
     expect(buttons()).toHaveLength(2);
     await act(async () => { buttons()[1].props.onPress(); });

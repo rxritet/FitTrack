@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, usePreventRemove } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { RootStackParams, TabParams } from '../navigation/AppNavigator';
@@ -241,6 +241,10 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
   const remaining = matches && active ? active.pausedRemaining ?? (active.restUntil === null ? 0 : Math.max(0, active.restUntil - now)) : 0;
   const resting = matches && active && (active.restUntil !== null || active.pausedRemaining !== null);
 
+  usePreventRemove(saving, ({ data }) => {
+    if (!savingRef.current) navigation.dispatch(data.action);
+  });
+
   useEffect(() => {
     if (!matches || !active?.restUntil) return;
     const timer = setInterval(() => {
@@ -274,7 +278,11 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
     setSaving(true);
     setSaveError(false);
     saveWorkout(email, { id: active.id, startedAt: active.startedAt, finishedAt: active.finishedAt, exercises: active.exercises })
-      .then(() => { dispatch(finishWorkout(active.id)); if (navigation.isFocused()) navigation.goBack(); })
+      .then(() => {
+        dispatch(finishWorkout(active.id));
+        savingRef.current = false;
+        if (navigation.isFocused()) navigation.goBack();
+      })
       .catch(() => setSaveError(true))
       .finally(() => { savingRef.current = false; setSaving(false); });
   }} />
