@@ -86,8 +86,9 @@ export async function fetchExercises(offset: number, category: number | null): P
     const named = translations.filter((translation) => typeof translation.name === 'string' && translation.name.trim());
     const russian = named.find(entry => entry.language === 5 && typeof entry.name === 'string' && /[а-яё]/i.test(entry.name));
     const original = russian ?? named.find(entry => entry.language === 2) ?? named[0];
-    if (!original || typeof original.name !== 'string') return [];
-    return [{ id: item.id, name: exerciseName(item.id, original.name), category: categoryName(item.category) }];
+    const name = exerciseName(item.id, typeof original?.name === 'string' ? original.name : '');
+    if (!name) return [];
+    return [{ id: item.id, name, category: categoryName(item.category) }];
   });
   return { items, hasNext: typeof data.next === 'string' };
 }

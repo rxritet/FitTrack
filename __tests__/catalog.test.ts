@@ -19,3 +19,11 @@ test('каталог и описание используют русский т�
   expect((await fetchExercises(0, null)).items[0]).toEqual({ id: 9, name: 'Махи гирей двумя руками', category: 'Пресс' });
   expect((await fetchExerciseDetail(9)).description).toContain('гиря');
 });
+
+test('локальное название доступно при пустом переводе, неизвестные ID без имени пропускаются', async () => {
+  const results = [{ id: 9, translations: [] }, { id: 999999, translations: [] }];
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ results })));
+  expect((await fetchExercises(0, null)).items).toEqual([
+    { id: 9, name: 'Махи гирей двумя руками', category: 'Другая группа' },
+  ]);
+});
