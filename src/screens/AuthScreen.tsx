@@ -27,8 +27,8 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (email: strin
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.eyebrow}>FITTRACK</Text><Text style={styles.title}>Ваш дневник тренировок</Text>
       <Text style={styles.caption}>Войдите или создайте аккаунт на этом устройстве.</Text>
-      <Text style={styles.label}>Почта</Text><TextInput accessibilityLabel="Почта" value={email} onChangeText={(value) => { setEmail(value); setError(''); }} autoCapitalize="none" keyboardType="email-address" autoCorrect={false} placeholder="name@example.com" placeholderTextColor="#718378" style={styles.input} />
-      <Text style={styles.label}>Пароль</Text><TextInput accessibilityLabel="Пароль" value={password} onChangeText={(value) => { setPassword(value); setError(''); }} secureTextEntry placeholder="Пароль" placeholderTextColor="#718378" style={styles.input} />
+      <Text style={styles.label}>Почта</Text><TextInput accessibilityLabel="Почта" editable={!busy} value={email} onChangeText={(value) => { setEmail(value); setError(''); }} autoCapitalize="none" keyboardType="email-address" autoCorrect={false} placeholder="name@example.com" placeholderTextColor="#718378" style={styles.input} />
+      <Text style={styles.label}>Пароль</Text><TextInput accessibilityLabel="Пароль" editable={!busy} value={password} onChangeText={(value) => { setPassword(value); setError(''); }} secureTextEntry placeholder="Пароль" placeholderTextColor="#718378" style={styles.input} />
       {error !== '' && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {busy && <ActivityIndicator color="#b7f28d" />}
       <AuthActions disabled={busy} onLogin={() => { void submit('login'); }} onRegister={() => { void submit('register'); }} />
