@@ -90,7 +90,7 @@ export async function fetchExercises(offset: number, category: number | null): P
   if (!isRecord(data) || !Array.isArray(data.results)) throw new Error('Некорректный ответ сервера');
 
   const items = data.results.flatMap((item: unknown): Exercise[] => {
-    if (!isRecord(item) || typeof item.id !== 'number') return [];
+    if (!isRecord(item) || typeof item.id !== 'number' || !Number.isSafeInteger(item.id) || item.id < 1) return [];
     const translations = Array.isArray(item.translations) ? item.translations.filter(isRecord) : [];
     const named = translations.filter((translation) => typeof translation.name === 'string' && translation.name.trim());
     const russian = named.find(entry => entry.language === 5 && typeof entry.name === 'string' && /[а-яё]/i.test(entry.name));

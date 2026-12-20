@@ -46,3 +46,9 @@ test.each(['каталог', 'карточка'])('%s завершает зав�
     jest.useRealTimers();
   }
 });
+
+test('каталог пропускает упражнения с некорректными ID', async () => {
+  const results = [0, -1, 1.5].map(id => ({ id, translations: [{ name: 'Упражнение' }] }));
+  jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ results })));
+  expect((await fetchExercises(0, null)).items).toEqual([]);
+});
