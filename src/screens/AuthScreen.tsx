@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { login, register } from '../services/accountStorage';
 
@@ -14,12 +14,14 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (email: strin
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const submitting = useRef(false);
   async function submit(mode: 'login' | 'register') {
-    if (busy) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true); setError('');
     try { onAuthenticated(await (mode === 'login' ? login(email, password) : register(email, password))); }
     catch (err) { setError(err instanceof Error ? err.message : 'Не удалось обратиться к хранилищу'); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   }
   return <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
