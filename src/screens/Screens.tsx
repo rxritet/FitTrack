@@ -30,6 +30,7 @@ export function ExercisesScreen() {
   const selected = useAppSelector((state) => state.workout.exercises);
   useEffect(() => { if (status === 'idle') void dispatch(loadExercises({ offset: 0, category: null })); }, [dispatch, status]);
   const loading = status === 'loading';
+  const retryRequest = () => { void dispatch(loadExercises({ offset: requestedOffset, category: requestedCategory })); };
   const visibleItems = requestedCategory === category ? items : [];
 
   return (
@@ -43,14 +44,14 @@ export function ExercisesScreen() {
           data={visibleItems}
           contentContainerStyle={styles.listContent}
           keyExtractor={(item) => String(item.id)}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void dispatch(loadExercises({ offset, category })); }} tintColor="#9ce5b0" />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={retryRequest} tintColor="#9ce5b0" />}
           ListEmptyComponent={<Text style={styles.description}>{error ?? 'Упражнения не найдены.'}</Text>}
           renderItem={({ item }) => {
             const added = selected.some((entry) => entry.id === item.id);
             return <View style={styles.card}><View style={styles.exerciseTop}><View style={styles.iconBox}><Ionicons name="barbell-outline" size={24} color="#b7f28d" /></View><View style={styles.exerciseTitle}><Text style={styles.categoryLabel}>{category === null ? item.category : categories.find((entry) => entry.id === category)?.name ?? item.category}</Text><Text style={styles.cardTitle}>{item.name}</Text></View></View><View style={styles.cardActions}><Action label="Описание" onPress={() => navigation.navigate('ExerciseDetail', item)} /><Action label={added ? 'Добавлено ✓' : '+ Добавить'} primary={!added} disabled={added} onPress={() => dispatch(addExercise(item))} /></View></View>;
           }}
           ListFooterComponent={<View>
-            {error && <View><Text style={styles.description}>{visibleItems.length ? error : ''}</Text><Action label="Повторить" onPress={() => { void dispatch(loadExercises({ offset: requestedOffset, category: requestedCategory })); }} /></View>}
+            {error && <View><Text style={styles.description}>{visibleItems.length ? error : ''}</Text><Action label="Повторить" onPress={retryRequest} /></View>}
             <View style={styles.row}>
               <Action label="Назад" disabled={offset === 0 || loading || requestedCategory !== category} onPress={() => { void dispatch(loadExercises({ offset: Math.max(0, offset - 20), category })); }} />
               <Text style={styles.description}>Страница {Math.floor(offset / 20) + 1}</Text>
@@ -113,27 +114,37 @@ function useDiary() {
   const [records, setRecords] = useState<({ kind: 'workout'; value: WorkoutRecord } | { kind: 'run'; value: RunRecord })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [skipped, setSkipped] = useState(0);
   const [revision, setRevision] = useState(0);
   useFocusEffect(useCallback(() => {
     let current = true;
     setLoading(true);
     setError(false);
     Promise.all([loadWorkouts(email), loadRuns(email)]).then(([workouts, runs]) => {
-      if (current) setRecords([
-        ...workouts.map((value) => ({ kind: 'workout' as const, value })),
-        ...runs.map((value) => ({ kind: 'run' as const, value })),
+      if (!current) return;
+      setSkipped(workouts.skipped + runs.skipped);
+      setRecords([
+        ...workouts.records.map((value) => ({ kind: 'workout' as const, value })),
+        ...runs.records.map((value) => ({ kind: 'run' as const, value })),
       ].sort((a, b) => b.value.finishedAt - a.value.finishedAt));
     })
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [revision, email]));
-  return { records, loading, error, setRevision };
+  return { records, skipped, loading, error, setRevision };
+}
+
+function DiaryWarning({ skipped }: { skipped: number }) {
+  if (!skipped) return null;
+  return <Text accessibilityRole="alert" style={styles.description}>
+    Не удалось прочитать часть записей ({skipped}). В статистике учтены только доступные записи.
+  </Text>;
 }
 
 export function ProfileScreen() {
   const { email, signOut } = useAuth();
-  const { records, loading, error, setRevision } = useDiary();
+  const { records, skipped, loading, error, setRevision } = useDiary();
   const runs = records.filter(record => record.kind === 'run');
   const kilometers = runs.reduce((sum, run) => sum + run.value.distanceMeters, 0) / 1000;
   const stats = [
@@ -151,6 +162,7 @@ export function ProfileScreen() {
       </View>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>За всё время</Text>
+        {!loading && !error && <DiaryWarning skipped={skipped} />}
         {loading ? <ActivityIndicator color="#b7f28d" /> : error ? <>
           <Text style={styles.description}>Не удалось загрузить статистику.</Text>
           <Action label="Повторить" onPress={() => setRevision(v => v + 1)} />
@@ -170,13 +182,14 @@ export function ProfileScreen() {
 }
 
 export function DiaryScreen({ navigation }: BottomTabScreenProps<TabParams, 'Diary'>) {
-  const { records, loading, error, setRevision } = useDiary();
+  const { records, skipped, loading, error, setRevision } = useDiary();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   return <View style={styles.page}>
     <Header title="Дневник" />
     {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
       <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
-        ListEmptyComponent={
+        ListHeaderComponent={<DiaryWarning skipped={skipped} />}
+        ListEmptyComponent={skipped ? undefined : (
           <View style={styles.card}>
             <View style={styles.recordIcon}>
               <Ionicons name="journal-outline" size={22} color="#b7f28d" />
@@ -185,7 +198,7 @@ export function DiaryScreen({ navigation }: BottomTabScreenProps<TabParams, 'Dia
             <Text style={styles.description}>Сохраните результат тренировки или пробежки, чтобы он появился здесь.</Text>
             <Action label="Перейти к тренировке" primary onPress={() => navigation.navigate('Workout')} />
           </View>
-        }
+        )}
         renderItem={({ item }) => <View style={styles.card}>
           <View style={styles.recordIcon}><Ionicons name={item.kind === 'run' ? 'navigate-outline' : 'barbell-outline'} size={22} color="#b7f28d" /></View>
           <Text style={styles.cardTitle}>{item.kind === 'run' ? 'Пробежка' : 'Силовая тренировка'}</Text>
@@ -233,7 +246,7 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
     setSaving(true);
     setSaveError(false);
     saveWorkout(email, { id: active.id, startedAt: active.startedAt, finishedAt: active.finishedAt, exercises: active.exercises })
-      .then(() => { dispatch(finishWorkout()); navigation.goBack(); })
+      .then(() => { dispatch(finishWorkout(active.id)); if (navigation.isFocused()) navigation.goBack(); })
       .catch(() => setSaveError(true))
       .finally(() => { savingRef.current = false; setSaving(false); });
   }} /></View>;
@@ -252,7 +265,7 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
           <Action label="Пропустить отдых" onPress={() => dispatch(endRest())} />
         </> : <Action primary label="Подход выполнен" onPress={() => { const time = Date.now(); setNow(time); dispatch(completeSet(time)); }} />}
       </View>
-      <Action label="Отменить тренировку" onPress={() => Alert.alert('Отменить тренировку?', 'Прогресс текущей тренировки будет удалён.', [{ text: 'Продолжить', style: 'cancel' }, { text: 'Отменить тренировку', style: 'destructive', onPress: () => { dispatch(finishWorkout()); navigation.goBack(); } }])} />
+      <Action label="Отменить тренировку" onPress={() => Alert.alert('Отменить тренировку?', 'Прогресс текущей тренировки будет удалён.', [{ text: 'Продолжить', style: 'cancel' }, { text: 'Отменить тренировку', style: 'destructive', onPress: () => { dispatch(finishWorkout(active.id)); if (navigation.isFocused()) navigation.goBack(); } }])} />
     </View>
   );
 }

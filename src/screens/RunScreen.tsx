@@ -4,7 +4,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
 import type { RootStackParams } from '../navigation/AppNavigator';
-import { distanceBetween, saveRun, type Coordinates, type RunRecord } from '../services/runStorage';
+import { distanceBetween, saveRun, validCoordinates, type Coordinates, type RunRecord } from '../services/runStorage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../services/authContext';
 
@@ -64,6 +64,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 2000 }, (location) => {
       if (cancelled || runningSince.current === null || (location.coords.accuracy !== null && location.coords.accuracy > 50)) return;
       const point = { latitude: location.coords.latitude, longitude: location.coords.longitude };
+      if (!validCoordinates(point)) return;
       if (!first.current) { first.current = point; setHasFix(true); }
       if (previous.current) {
         distanceRef.current += distanceBetween(previous.current, point);

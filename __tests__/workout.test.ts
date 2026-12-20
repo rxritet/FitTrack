@@ -1,5 +1,5 @@
 import workoutReducer, {
-  addExercise, changeValue, completeSet, endRest, pauseRest, resumeRest, startWorkout,
+  addExercise, changeValue, completeSet, endRest, finishWorkout, pauseRest, resumeRest, startWorkout,
 } from '../src/store/workoutSlice';
 
 const exercise = { id: 1, name: 'Приседания', category: 'Ноги' };
@@ -57,4 +57,17 @@ test('нулевые интервалы пропускают обе паузы',
   state = workoutReducer(state, startWorkout({ id: 'zero', startedAt: 0 }));
   for (let time = 1; time <= 3; time++) state = workoutReducer(state, completeSet(time));
   expect(state.active).toMatchObject({ exerciseIndex: 1, restUntil: null });
+});
+
+test.each([62_000, 62_100])('пауза в %i мс не блокирует подход после истечения отдыха', time => {
+  const resting = workoutReducer(startedWorkout(), completeSet(2_000));
+  const ready = workoutReducer(resting, pauseRest(time));
+  expect(ready.active).toMatchObject({ restUntil: null, pausedRemaining: null });
+  expect(workoutReducer(ready, completeSet(65_000)).active?.finishedAt).toBe(65_000);
+});
+
+test('запоздалое завершение другой сессии не сбрасывает текущую тренировку', () => {
+  const state = startedWorkout();
+  expect(workoutReducer(state, finishWorkout('previous'))).toEqual(state);
+  expect(workoutReducer(state, finishWorkout('workout-1')).active).toBeNull();
 });

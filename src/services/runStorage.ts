@@ -1,10 +1,11 @@
+import { readRecords } from './diaryStorage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type Coordinates = { latitude: number; longitude: number };
 export type RunRecord = { id: string; startedAt: number; finishedAt: number; durationMs: number; distanceMeters: number; start: Coordinates; finish: Coordinates };
 const prefixFor = (email: string) => `@fittrack/account/${encodeURIComponent(email)}/run/`;
 
-function validCoordinates(value: unknown): value is Coordinates {
+export function validCoordinates(value: unknown): value is Coordinates {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Record<string, unknown>;
   return typeof item.latitude === 'number' && Number.isFinite(item.latitude) && Math.abs(item.latitude) <= 90 &&
@@ -43,14 +44,6 @@ export async function saveRun(email: string, record: RunRecord): Promise<void> {
   await AsyncStorage.setItem(key, JSON.stringify(record));
 }
 
-export async function loadRuns(email: string): Promise<RunRecord[]> {
-  const prefix = prefixFor(email);
-  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(prefix));
-  const items = await AsyncStorage.multiGet(keys);
-  return items.map(([key, value]) => {
-    if (value === null) throw new Error('Пробежка не найдена');
-    const record: unknown = JSON.parse(value);
-    if (!validRecord(record) || prefix + record.id !== key) throw new Error('Некорректная запись');
-    return record;
-  });
+export function loadRuns(email: string) {
+  return readRecords(prefixFor(email), validRecord);
 }

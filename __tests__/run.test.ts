@@ -2,7 +2,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 );
 
-import { distanceBetween } from '../src/services/runStorage';
+import { distanceBetween, validCoordinates } from '../src/services/runStorage';
 
 describe('Расстояние пробежки', () => {
   test('рассчитывает расстояние для маршрута с поворотом по отдельным участкам', () => {
@@ -19,4 +19,11 @@ describe('Расстояние пробежки', () => {
     const point = { latitude: 43.2389, longitude: 76.8897 };
     expect(distanceBetween(point, point)).toBe(0);
   });
+});
+
+test('для расчёта дистанции подходят только конечные координаты в допустимом диапазоне', () => {
+  expect(validCoordinates({ latitude: 90, longitude: -180 })).toBe(true);
+  expect(validCoordinates({ latitude: NaN, longitude: 0 })).toBe(false);
+  expect(validCoordinates({ latitude: 91, longitude: 0 })).toBe(false);
+  expect(validCoordinates({ latitude: 0, longitude: -181 })).toBe(false);
 });

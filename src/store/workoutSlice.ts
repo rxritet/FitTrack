@@ -43,7 +43,8 @@ const workoutSlice = createSlice({
     pauseRest(state, action: PayloadAction<number>) {
       const active = state.active;
       if (active?.restUntil != null) {
-        active.pausedRemaining = Math.max(0, active.restUntil - action.payload);
+        const remaining = active.restUntil - action.payload;
+        active.pausedRemaining = remaining > 0 ? remaining : null;
         active.restUntil = null;
       }
     },
@@ -60,7 +61,9 @@ const workoutSlice = createSlice({
         state.active.pausedRemaining = null;
       }
     },
-    finishWorkout(state) { state.active = null; },
+    finishWorkout(state, action: PayloadAction<string>) {
+      if (state.active?.id === action.payload) state.active = null;
+    },
     addExercise(state, action: PayloadAction<Exercise>) {
       if (!state.exercises.some((exercise) => exercise.id === action.payload.id)) {
         state.exercises.push({ ...action.payload, sets: 3, reps: 10, restSeconds: 60, nextRestSeconds: 90 });
