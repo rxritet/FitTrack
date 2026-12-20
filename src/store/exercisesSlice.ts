@@ -13,7 +13,7 @@ type State = {
   requestId: string | null;
   hasNext: boolean;
 };
-const initialState: State = { items: [], status: 'idle', error: null, offset: 0, requestedOffset: 0, category: null, requestedCategory: null, requestId: null, hasNext: true };
+const initialState: State = { items: [], status: 'idle', error: null, offset: 0, requestedOffset: 0, category: null, requestedCategory: null, requestId: null, hasNext: false };
 
 export const loadExercises = createAsyncThunk('exercises/load', async ({ offset, category }: { offset: number; category: number | null }) => {
   const result = await fetchExercises(offset, category);
