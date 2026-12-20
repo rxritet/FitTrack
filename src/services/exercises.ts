@@ -42,8 +42,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export type ExerciseDetail = { description: string; author: string; license: string };
 
-async function requestExerciseInfo(path: string): Promise<unknown> {
+async function requestExerciseInfo(path: string, signal?: AbortSignal): Promise<unknown> {
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort);
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
     const response = await fetch(`https://wger.de/api/v2/exerciseinfo/${path}`, {
@@ -54,11 +57,12 @@ async function requestExerciseInfo(path: string): Promise<unknown> {
     return await response.json();
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
-export async function fetchExerciseDetail(id: number): Promise<ExerciseDetail> {
-  const data = await requestExerciseInfo(`${id}/`);
+export async function fetchExerciseDetail(id: number, signal?: AbortSignal): Promise<ExerciseDetail> {
+  const data = await requestExerciseInfo(`${id}/`, signal);
   if (!isRecord(data) || !Array.isArray(data.translations)) throw new Error('Некорректный ответ сервера');
   const translations = data.translations.filter(isRecord);
   // У бега в Wger вместо техники перечислены неподтверждённые эффекты для здоровья.

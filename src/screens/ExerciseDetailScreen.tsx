@@ -18,12 +18,13 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
 
   useEffect(() => {
     let current = true;
+    const controller = new AbortController();
     setLoading(true);
     setError(false);
-    fetchExerciseDetail(exercise.id).then((value) => { if (current) setDetail(value); })
+    fetchExerciseDetail(exercise.id, controller.signal).then((value) => { if (current) setDetail(value); })
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
-    return () => { current = false; };
+    return () => { current = false; controller.abort(); };
   }, [exercise.id, retry]);
 
   const fallback = error && localDescription(exercise.id);

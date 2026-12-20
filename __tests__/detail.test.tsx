@@ -20,3 +20,18 @@ test('без сети карточка показывает локальное �
     await act(async () => root.unmount());
   }
 });
+
+test('закрытие карточки отменяет сетевой запрос описания', async () => {
+  const root = createRoot();
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementationOnce((_url, init) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+  }));
+  const props = { route: { params: { id: 9, name: 'Махи гирей', category: 'Пресс' } } } as ComponentProps<typeof ExerciseDetailScreen>;
+  try {
+    await act(async () => { root.render(<Provider store={store}><ExerciseDetailScreen {...props} /></Provider>); });
+    await act(async () => root.unmount());
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
