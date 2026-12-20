@@ -113,26 +113,40 @@ function useDiary() {
   const { email } = useAuth();
   const [records, setRecords] = useState<({ kind: 'workout'; value: WorkoutRecord } | { kind: 'run'; value: RunRecord })[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [failed, setFailed] = useState({ workouts: false, runs: false });
   const [skipped, setSkipped] = useState(0);
   const [revision, setRevision] = useState(0);
   useFocusEffect(useCallback(() => {
     let current = true;
     setLoading(true);
-    setError(false);
-    Promise.all([loadWorkouts(email), loadRuns(email)]).then(([workouts, runs]) => {
+    void Promise.allSettled([loadWorkouts(email), loadRuns(email)]).then(([workouts, runs]) => {
       if (!current) return;
-      setSkipped(workouts.skipped + runs.skipped);
+      const workoutData = workouts.status === 'fulfilled' ? workouts.value : null;
+      const runData = runs.status === 'fulfilled' ? runs.value : null;
+      setFailed({ workouts: !workoutData, runs: !runData });
+      setSkipped((workoutData?.skipped ?? 0) + (runData?.skipped ?? 0));
       setRecords([
-        ...workouts.records.map((value) => ({ kind: 'workout' as const, value })),
-        ...runs.records.map((value) => ({ kind: 'run' as const, value })),
+        ...(workoutData?.records ?? []).map((value) => ({ kind: 'workout' as const, value })),
+        ...(runData?.records ?? []).map((value) => ({ kind: 'run' as const, value })),
       ].sort((a, b) => b.value.finishedAt - a.value.finishedAt));
-    })
-      .catch(() => { if (current) setError(true); })
-      .finally(() => { if (current) setLoading(false); });
+      setLoading(false);
+    });
     return () => { current = false; };
   }, [revision, email]));
-  return { records, skipped, loading, error, setRevision };
+  return { records, skipped, loading, failed, setRevision };
+}
+
+function DiaryReadError({ failed, onRetry }: {
+  failed: { workouts: boolean; runs: boolean };
+  onRetry: () => void;
+}) {
+  if (!failed.workouts && !failed.runs) return null;
+  const message = failed.workouts && failed.runs ? 'Не удалось загрузить дневник.'
+    : failed.workouts ? 'Не удалось загрузить силовые тренировки.' : 'Не удалось загрузить пробежки.';
+  return <View>
+    <Text accessibilityRole="alert" style={styles.description}>{message}</Text>
+    <Action label="Повторить" onPress={onRetry} />
+  </View>;
 }
 
 function DiaryWarning({ skipped }: { skipped: number }) {
@@ -144,13 +158,13 @@ function DiaryWarning({ skipped }: { skipped: number }) {
 
 export function ProfileScreen() {
   const { email, signOut } = useAuth();
-  const { records, skipped, loading, error, setRevision } = useDiary();
+  const { records, skipped, loading, failed, setRevision } = useDiary();
   const runs = records.filter(record => record.kind === 'run');
   const kilometers = runs.reduce((sum, run) => sum + run.value.distanceMeters, 0) / 1000;
   const stats = [
-    ['Силовые тренировки', records.length - runs.length],
-    ['Пробежки', runs.length],
-    ['Дистанция', kilometers.toFixed(2).replace('.', ',') + ' км'],
+    ['Силовые тренировки', failed.workouts ? '—' : records.length - runs.length],
+    ['Пробежки', failed.runs ? '—' : runs.length],
+    ['Дистанция', failed.runs ? '—' : kilometers.toFixed(2).replace('.', ',') + ' км'],
   ] as const;
   return <View style={styles.page}>
     <Header title="Профиль" />
@@ -162,11 +176,11 @@ export function ProfileScreen() {
       </View>
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>За всё время</Text>
-        {!loading && !error && <DiaryWarning skipped={skipped} />}
-        {loading ? <ActivityIndicator color="#b7f28d" /> : error ? <>
-          <Text style={styles.description}>Не удалось загрузить статистику.</Text>
-          <Action label="Повторить" onPress={() => setRevision(v => v + 1)} />
-        </> : stats.map(([label, value]) => (
+        {!loading && <>
+          <DiaryReadError failed={failed} onRetry={() => setRevision(v => v + 1)} />
+          <DiaryWarning skipped={skipped} />
+        </>}
+        {loading ? <ActivityIndicator color="#b7f28d" /> : stats.map(([label, value]) => (
           <View key={label} style={[styles.row, { marginTop: 16 }]}>
             <Text style={[styles.description, { flex: 1 }]}>{label}</Text>
             <Text style={styles.cardTitle}>{value}</Text>
@@ -182,14 +196,17 @@ export function ProfileScreen() {
 }
 
 export function DiaryScreen({ navigation }: BottomTabScreenProps<TabParams, 'Diary'>) {
-  const { records, skipped, loading, error, setRevision } = useDiary();
+  const { records, skipped, loading, failed, setRevision } = useDiary();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   return <View style={styles.page}>
     <Header title="Дневник" />
-    {loading ? <ActivityIndicator color="#9ce5b0" /> : error ? <View><Text style={styles.description}>Не удалось загрузить дневник.</Text><Action label="Повторить" onPress={() => setRevision((value) => value + 1)} /></View> :
+    {loading ? <ActivityIndicator color="#9ce5b0" /> :
       <FlatList data={records} contentContainerStyle={styles.listContent} keyExtractor={(item) => item.kind + item.value.id}
-        ListHeaderComponent={<DiaryWarning skipped={skipped} />}
-        ListEmptyComponent={skipped ? undefined : (
+        ListHeaderComponent={<>
+          <DiaryReadError failed={failed} onRetry={() => setRevision(value => value + 1)} />
+          <DiaryWarning skipped={skipped} />
+        </>}
+        ListEmptyComponent={skipped || failed.workouts || failed.runs ? undefined : (
           <View style={styles.card}>
             <View style={styles.recordIcon}>
               <Ionicons name="journal-outline" size={22} color="#b7f28d" />
