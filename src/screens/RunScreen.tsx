@@ -26,6 +26,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
   const previous = useRef<Coordinates | null>(null);
   const distanceRef = useRef(0);
   const finished = useRef<RunRecord | null>(null);
+  const startLock = useRef(false);
   const saveLock = useRef(false);
   const leaving = useRef(false);
   const mounted = useRef(true);
@@ -86,6 +87,8 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
   }, [status, pause]);
 
   async function start() {
+    if (startLock.current) return;
+    startLock.current = true;
     setError('');
     setStatus('starting');
     try {
@@ -106,6 +109,8 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
       setStatus('running');
     } catch {
       if (mounted.current) { setError('Не удалось запросить доступ к геолокации.'); setStatus('ready'); }
+    } finally {
+      startLock.current = false;
     }
   }
 
