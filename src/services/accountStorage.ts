@@ -7,38 +7,42 @@ const sessionKey = '@fittrack/session';
 const normalize = (email: string) => email.trim().toLowerCase();
 const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-async function accounts(): Promise<Account[]> {
+async function accounts(): Promise<{ list: Account[]; damaged: boolean }> {
   const raw = await AsyncStorage.getItem(accountsKey);
-  if (raw === null) return [];
+  if (raw === null) return { list: [], damaged: false };
   const data: unknown = JSON.parse(raw);
   if (!Array.isArray(data)) throw new Error('Не удалось прочитать аккаунты');
 
   const list: Account[] = [];
   let migrated = false;
-  for (const item of data as unknown[]) {
-    if (!item || typeof item !== 'object' || !('email' in item) || typeof item.email !== 'string') {
-      throw new Error('Не удалось прочитать аккаунты');
-    }
+  for (const [index, item] of (data as unknown[]).entries()) {
+    if (!item || typeof item !== 'object' || !('email' in item) || typeof item.email !== 'string') continue;
+    const email = item.email;
     if ('passwordHash' in item && isPasswordHash(item.passwordHash)) {
-      list.push({ email: item.email, passwordHash: item.passwordHash });
-      if ('password' in item) migrated = true;
+      list.push({ email, passwordHash: item.passwordHash });
+      if (!('password' in item)) continue;
+      data[index] = { email, passwordHash: item.passwordHash };
     } else if (!('passwordHash' in item) && 'password' in item && typeof item.password === 'string') {
-      list.push({ email: item.email, passwordHash: await hashPassword(item.password) });
-      migrated = true;
+      const account = { email, passwordHash: await hashPassword(item.password) };
+      list.push(account);
+      data[index] = account;
     } else {
-      throw new Error('Не удалось прочитать аккаунты');
+      continue;
     }
+    migrated = true;
   }
-  // Replace the legacy list only once all accounts have been converted.
-  if (migrated) await AsyncStorage.setItem(accountsKey, JSON.stringify(list));
-  return list;
+  if (data.length && !list.length) throw new Error('Не удалось прочитать аккаунты');
+  // Preserve unreadable rows at their original positions when migrating healthy accounts.
+  if (migrated) await AsyncStorage.setItem(accountsKey, JSON.stringify(data));
+  return { list, damaged: list.length !== data.length };
 }
 
 export async function register(email: string, password: string): Promise<string> {
   email = normalize(email);
   if (!validEmail(email)) throw new Error('Введите корректную почту');
   if (!password.trim()) throw new Error('Введите пароль');
-  const list = await accounts();
+  const { list, damaged } = await accounts();
+  if (damaged) throw new Error('Часть аккаунтов повреждена. Доступен только вход в существующий аккаунт.');
   if (list.some((item) => item.email === email)) throw new Error('Аккаунт с такой почтой уже существует');
   const passwordHash = await hashPassword(password);
   await AsyncStorage.setItem(accountsKey, JSON.stringify([...list, { email, passwordHash }]));
@@ -53,7 +57,7 @@ export async function register(email: string, password: string): Promise<string>
 export async function login(email: string, password: string): Promise<string> {
   email = normalize(email);
   if (!validEmail(email)) throw new Error('Введите корректную почту');
-  const account = (await accounts()).find(item => item.email === email);
+  const account = (await accounts()).list.find(item => item.email === email);
   if (!account || !(await verifyPassword(password, account.passwordHash))) {
     throw new Error('Неверная почта или пароль');
   }
@@ -62,7 +66,7 @@ export async function login(email: string, password: string): Promise<string> {
 }
 
 export async function restoreSession(): Promise<string | null> {
-  const list = await accounts();
+  const { list } = await accounts();
   const email = await AsyncStorage.getItem(sessionKey);
   if (email === null) return null;
   return list.some((item) => item.email === email) ? email : null;

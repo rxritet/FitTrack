@@ -120,3 +120,18 @@ test('при сбое записи сессии после регистраци�
   await expect(restoreSession()).resolves.toBeNull();
   await expect(login(email, 'test')).resolves.toBe(email);
 }, 30_000);
+
+test('повреждённая запись не блокирует остальные аккаунты и не удаляется при миграции', async () => {
+  const key = '@fittrack/accounts';
+  const email = 'ok@example.com';
+  const damaged = { email: 'broken@example.com', passwordHash: { algorithm: 'unknown' } };
+  await AsyncStorage.setItem(key, JSON.stringify([damaged, { email, password: 'legacy' }]));
+  await AsyncStorage.setItem('@fittrack/session', email);
+  await expect(restoreSession()).resolves.toBe(email);
+  await logout();
+  await expect(login(email, 'legacy')).resolves.toBe(email);
+  await expect(register(damaged.email, 'new')).rejects.toThrow();
+  const raw = (await AsyncStorage.getItem(key))!;
+  expect(JSON.parse(raw)[0]).toEqual(damaged);
+  expect(raw).not.toContain('legacy');
+}, 30_000);
