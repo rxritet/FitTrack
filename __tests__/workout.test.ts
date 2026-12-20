@@ -71,3 +71,10 @@ test('запоздалое завершение другой сессии не �
   expect(workoutReducer(state, finishWorkout('previous'))).toEqual(state);
   expect(workoutReducer(state, finishWorkout('workout-1')).active).toBeNull();
 });
+
+test('сдвиг часов не завершает тренировку раньше начала', () => {
+  let state = workoutReducer(startedWorkout(), completeSet(2_000));
+  state = workoutReducer(state, endRest());
+  state = workoutReducer(state, completeSet(900));
+  expect(state.active?.finishedAt).toBe(1_000);
+});

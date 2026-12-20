@@ -34,7 +34,7 @@ const workoutSlice = createSlice({
         active.exerciseIndex += 1;
         active.completedSets = 0;
       }
-      if (active.exerciseIndex >= active.exercises.length) active.finishedAt = action.payload;
+      if (active.exerciseIndex >= active.exercises.length) active.finishedAt = Math.max(active.startedAt, action.payload);
       if (restSeconds > 0 && active.exerciseIndex < active.exercises.length) {
         active.restDuration = restSeconds * 1000;
         active.restUntil = action.payload + active.restDuration;
