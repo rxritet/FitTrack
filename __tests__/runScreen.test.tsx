@@ -46,8 +46,10 @@ test('после паузы предупреждает, если на новом
     await fix(8);
     await press('Пауза');
     await press('Продолжить');
-    await fix(75);
-    expect(JSON.stringify(root.container.toJSON())).toContain('Ожидаем сигнал GPS');
+    for (const accuracy of [75, -1, NaN]) {
+      await fix(accuracy);
+      expect(JSON.stringify(root.container.toJSON())).toContain('Ожидаем сигнал GPS');
+    }
     await press('Завершить пробежку');
     expect(alert.mock.calls[0][1]).toContain('последнего участка');
     await press('Продолжить');

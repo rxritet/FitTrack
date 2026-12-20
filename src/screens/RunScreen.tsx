@@ -64,7 +64,9 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
       if (runningSince.current !== null) setDuration(elapsed.current + Date.now() - runningSince.current);
     }, 500);
     Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 2000 }, (location) => {
-      if (cancelled || runningSince.current === null || (location.coords.accuracy !== null && location.coords.accuracy > 50)) return;
+      if (cancelled || runningSince.current === null) return;
+      const accuracy = location.coords.accuracy;
+      if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50)) return;
       const point = { latitude: location.coords.latitude, longitude: location.coords.longitude };
       if (!validCoordinates(point)) return;
       if (!first.current) first.current = point;
