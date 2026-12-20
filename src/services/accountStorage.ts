@@ -42,7 +42,11 @@ export async function register(email: string, password: string): Promise<string>
   if (list.some((item) => item.email === email)) throw new Error('Аккаунт с такой почтой уже существует');
   const passwordHash = await hashPassword(password);
   await AsyncStorage.setItem(accountsKey, JSON.stringify([...list, { email, passwordHash }]));
-  await AsyncStorage.setItem(sessionKey, email);
+  try {
+    await AsyncStorage.setItem(sessionKey, email);
+  } catch {
+    throw new Error('Аккаунт создан, но сохранить сессию не удалось. Нажмите «Войти», чтобы повторить вход.');
+  }
   return email;
 }
 

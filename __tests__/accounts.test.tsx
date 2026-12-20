@@ -110,3 +110,13 @@ test('неизвестный формат хеша не перезаписыва
   await expect(restoreSession()).rejects.toThrow('Не удалось прочитать аккаунты');
   expect(await AsyncStorage.getItem('@fittrack/accounts')).toBe(raw);
 });
+
+test('при сбое записи сессии после регистрации предлагает войти в уже созданный аккаунт', async () => {
+  const email = 'new@example.com';
+  const write = AsyncStorage.setItem;
+  const save = jest.mocked(write).getMockImplementation()!;
+  jest.mocked(write).mockImplementationOnce(save).mockRejectedValueOnce(new Error('disk full'));
+  await expect(register(email, 'test')).rejects.toThrow('Аккаунт создан');
+  await expect(restoreSession()).resolves.toBeNull();
+  await expect(login(email, 'test')).resolves.toBe(email);
+}, 30_000);
