@@ -40,7 +40,7 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
       <>{fallback && <Text style={styles.body}>{fallback}</Text>}
         <Text accessibilityRole="alert" style={styles.body}>Не удалось загрузить полное описание.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => setRetry((value) => value + 1)}><Text style={styles.buttonText}>Повторить</Text></Pressable></> :
       <><Text style={styles.body}>{detail?.description || 'Описание для этого упражнения отсутствует.'}</Text>
-      {detail?.author ? <Text style={styles.credit}>Источник: Wger · {detail.author}{detail.license ? ` · ${detail.license}` : ''}</Text> : null}</>}
+      {detail && (detail.author || detail.license) ? <Text style={styles.credit}>Источник: Wger · {[detail.author, detail.license].filter(Boolean).join(' · ')}</Text> : null}</>}
   </ScrollView>;
 }
 
