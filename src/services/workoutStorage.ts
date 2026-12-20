@@ -22,7 +22,7 @@ function isRecord(value: unknown): value is WorkoutRecord {
     item.exercises.length > 0 && item.exercises.every((exercise: unknown) => {
       if (typeof exercise !== 'object' || exercise === null) return false;
       const entry = exercise as Record<string, unknown>;
-      return typeof entry.id === 'number' && typeof entry.name === 'string' &&
+      return inRange(entry.id, 1, Number.MAX_SAFE_INTEGER) && typeof entry.name === 'string' &&
         typeof entry.category === 'string' && inRange(entry.sets, 1, 100) &&
         inRange(entry.reps, 1, 100) && inRange(entry.restSeconds, 0, 600) &&
         (entry.nextRestSeconds === undefined || inRange(entry.nextRestSeconds, 0, 600));
