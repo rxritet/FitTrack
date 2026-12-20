@@ -168,3 +168,10 @@ test('параллельные сохранения с одинаковым ID �
   expect(second.status).toBe('rejected');
   expect((await loadRuns(email)).records).toEqual([run]);
 });
+
+test('дневник пропускает записи с датой за пределами диапазона Date', async () => {
+  const point = { latitude: 0, longitude: 0 };
+  const invalid = { id: 'date', startedAt: 1, finishedAt: 9e15, durationMs: 1, distanceMeters: 0, start: point, finish: point };
+  await AsyncStorage.setItem('@fittrack/account/a%40example.com/run/date', JSON.stringify(invalid));
+  await expect(loadRuns('a@example.com')).resolves.toEqual({ records: [], skipped: 1 });
+});

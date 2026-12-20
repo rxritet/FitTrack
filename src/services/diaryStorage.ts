@@ -1,5 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+export function isDiaryTimestamp(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(new Date(value).getTime());
+}
+
 export async function readRecords<T extends { id: string }>(
   prefix: string,
   isRecord: (value: unknown) => value is T,

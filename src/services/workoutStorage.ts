@@ -1,4 +1,4 @@
-import { readRecords, writeRecord } from './diaryStorage';
+import { isDiaryTimestamp, readRecords, writeRecord } from './diaryStorage';
 import type { PlannedExercise } from '../types/exercise';
 
 export type WorkoutRecord = {
@@ -18,9 +18,7 @@ function isRecord(value: unknown): value is WorkoutRecord {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === 'string' && item.id.length > 0 &&
-    typeof item.startedAt === 'number' && Number.isFinite(item.startedAt) &&
-    typeof item.finishedAt === 'number' && Number.isFinite(item.finishedAt) &&
-    item.finishedAt >= item.startedAt && Array.isArray(item.exercises) &&
+    isDiaryTimestamp(item.startedAt) && isDiaryTimestamp(item.finishedAt) && item.finishedAt >= item.startedAt && Array.isArray(item.exercises) &&
     item.exercises.length > 0 && item.exercises.every((exercise: unknown) => {
       if (typeof exercise !== 'object' || exercise === null) return false;
       const entry = exercise as Record<string, unknown>;

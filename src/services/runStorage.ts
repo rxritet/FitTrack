@@ -1,4 +1,4 @@
-import { readRecords, writeRecord } from './diaryStorage';
+import { isDiaryTimestamp, readRecords, writeRecord } from './diaryStorage';
 
 export type Coordinates = { latitude: number; longitude: number };
 export type RunRecord = { id: string; startedAt: number; finishedAt: number; durationMs: number; distanceMeters: number; start: Coordinates; finish: Coordinates };
@@ -15,8 +15,7 @@ function validRecord(value: unknown): value is RunRecord {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === 'string' && item.id.length > 0 &&
-    typeof item.startedAt === 'number' && Number.isFinite(item.startedAt) &&
-    typeof item.finishedAt === 'number' && Number.isFinite(item.finishedAt) && item.finishedAt >= item.startedAt &&
+    isDiaryTimestamp(item.startedAt) && isDiaryTimestamp(item.finishedAt) && item.finishedAt >= item.startedAt &&
     typeof item.durationMs === 'number' && Number.isFinite(item.durationMs) && item.durationMs >= 0 &&
     typeof item.distanceMeters === 'number' && Number.isFinite(item.distanceMeters) && item.distanceMeters >= 0 &&
     validCoordinates(item.start) && validCoordinates(item.finish);
