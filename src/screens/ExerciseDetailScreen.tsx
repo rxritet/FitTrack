@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParams } from '../navigation/AppNavigator';
 import { useAppDispatch, useAppSelector } from '../store/store';
 import { addExercise } from '../store/workoutSlice';
-import { fetchExerciseDetail, type ExerciseDetail } from '../services/exercises';
+import { fetchExerciseDetail, localDescription, type ExerciseDetail } from '../services/exercises';
 
 export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStackParams, 'ExerciseDetail'>) {
   const exercise = route.params;
@@ -26,6 +26,7 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
     return () => { current = false; };
   }, [exercise.id, retry]);
 
+  const fallback = error && localDescription(exercise.id);
   return <ScrollView style={styles.page} contentContainerStyle={styles.content}>
     <View style={styles.iconBox}><Ionicons name="barbell-outline" color="#b7f28d" size={30} /></View>
     <Text accessibilityRole="header" style={styles.title}>{exercise.name}</Text>
@@ -35,7 +36,8 @@ export function ExerciseDetailScreen({ route }: NativeStackScreenProps<RootStack
     </Pressable>
     <Text accessibilityRole="header" style={styles.heading}>Описание</Text>
     {loading ? <ActivityIndicator accessible accessibilityRole="progressbar" accessibilityLabel="Загрузка описания упражнения" color="#9ce5b0" /> : error ?
-      <><Text accessibilityRole="alert" style={styles.body}>Не удалось загрузить описание.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => setRetry((value) => value + 1)}><Text style={styles.buttonText}>Повторить</Text></Pressable></> :
+      <>{fallback && <Text style={styles.body}>{fallback}</Text>}
+        <Text accessibilityRole="alert" style={styles.body}>Не удалось загрузить полное описание.</Text><Pressable accessibilityRole="button" style={styles.button} onPress={() => setRetry((value) => value + 1)}><Text style={styles.buttonText}>Повторить</Text></Pressable></> :
       <><Text style={styles.body}>{detail?.description || 'Описание для этого упражнения отсутствует.'}</Text>
       {detail?.author ? <Text style={styles.credit}>Источник: Wger · {detail.author}{detail.license ? ` · ${detail.license}` : ''}</Text> : null}</>}
   </ScrollView>;

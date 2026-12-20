@@ -59,7 +59,7 @@ export async function fetchExerciseDetail(id: number): Promise<ExerciseDetail> {
   const secondary = labels(data.muscles_secondary, muscles);
   const gear = labels(data.equipment, equipment);
   const description = [
-    instructions || movementSummary(localizedNames[id] ?? ''),
+    instructions || localDescription(id),
     main && 'Основные мышцы — ' + main + '.',
     secondary && 'Также работают ' + secondary + '.',
     gear && 'Для выполнения — ' + gear + '.',
@@ -173,6 +173,7 @@ const movements: [RegExp, string][] = [
   [/^Планка( на прямых руках)?$/, 'Корпус удерживается в одной линии с ногами за счёт напряжения мышц живота и спины.'],
 ];
 
-function movementSummary(name: string) {
+export function localDescription(id: number) {
+  const name = localizedNames[id] ?? '';
   return movements.find(([pattern]) => pattern.test(name))?.[1];
 }
