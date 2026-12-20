@@ -27,3 +27,22 @@ test('локальное название доступно при пустом �
     { id: 9, name: 'Махи гирей двумя руками', category: 'Другая группа' },
   ]);
 });
+
+test.each(['каталог', 'карточка'])('%s завершает зависший запрос и позволяет повторить', async kind => {
+  jest.useFakeTimers();
+  try {
+    const request = () => kind === 'каталог' ? fetchExercises(0, null) : fetchExerciseDetail(9);
+    const mock = jest.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce((_url, init) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: [], translations: [] })));
+    const pending = request();
+    jest.advanceTimersByTime(15_000);
+    expect(mock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await expect(pending).rejects.toThrow();
+    await expect(request()).resolves.toBeDefined();
+  } finally {
+    jest.useRealTimers();
+  }
+});

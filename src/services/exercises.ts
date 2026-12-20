@@ -42,10 +42,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export type ExerciseDetail = { description: string; author: string; license: string };
 
+async function requestExerciseInfo(path: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(`https://wger.de/api/v2/exerciseinfo/${path}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Не удалось загрузить данные упражнения');
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function fetchExerciseDetail(id: number): Promise<ExerciseDetail> {
-  const response = await fetch(`https://wger.de/api/v2/exerciseinfo/${id}/`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('Не удалось загрузить упражнение');
-  const data: unknown = await response.json();
+  const data = await requestExerciseInfo(`${id}/`);
   if (!isRecord(data) || !Array.isArray(data.translations)) throw new Error('Некорректный ответ сервера');
   const translations = data.translations.filter(isRecord);
   // У бега в Wger вместо техники перечислены неподтверждённые эффекты для здоровья.
@@ -73,11 +86,7 @@ export async function fetchExerciseDetail(id: number): Promise<ExerciseDetail> {
 
 export async function fetchExercises(offset: number, category: number | null): Promise<{ items: Exercise[]; hasNext: boolean }> {
   const categoryQuery = category === null ? '' : `&category=${category}`;
-  const response = await fetch(`https://wger.de/api/v2/exerciseinfo/?limit=20&offset=${offset}${categoryQuery}`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new Error('Не удалось загрузить упражнения');
-  const data: unknown = await response.json();
+  const data = await requestExerciseInfo(`?limit=20&offset=${offset}${categoryQuery}`);
   if (!isRecord(data) || !Array.isArray(data.results)) throw new Error('Некорректный ответ сервера');
 
   const items = data.results.flatMap((item: unknown): Exercise[] => {
