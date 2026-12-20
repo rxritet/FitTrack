@@ -21,11 +21,22 @@ export async function readRecords<T extends { id: string }>(
   return { records, skipped: keys.length - records.length };
 }
 
+const pendingWrites = new Map<string, Promise<void>>();
+
 export async function writeRecord(prefix: string, record: { id: string }) {
   const key = prefix + record.id;
   const serialized = JSON.stringify(record);
-  const existing = await AsyncStorage.getItem(key);
-  if (existing === serialized) return;
-  if (existing !== null) throw new Error('Этот идентификатор уже занят другой записью');
-  await AsyncStorage.setItem(key, serialized);
+  const previous = pendingWrites.get(key) ?? Promise.resolve();
+  const write = previous.catch(() => undefined).then(async () => {
+    const existing = await AsyncStorage.getItem(key);
+    if (existing === serialized) return;
+    if (existing !== null) throw new Error('Этот идентификатор уже занят другой записью');
+    await AsyncStorage.setItem(key, serialized);
+  });
+  pendingWrites.set(key, write);
+  try {
+    await write;
+  } finally {
+    if (pendingWrites.get(key) === write) pendingWrites.delete(key);
+  }
 }

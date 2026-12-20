@@ -158,3 +158,13 @@ test('пустой дневник не запрашивает значения �
   await expect(loadRuns('a@example.com')).resolves.toEqual({ records: [], skipped: 0 });
   expect(AsyncStorage.multiGet).not.toHaveBeenCalled();
 });
+
+test('параллельные сохранения с одинаковым ID не перезаписывают первую пробежку', async () => {
+  const email = 'a@example.com';
+  const point = { latitude: 0, longitude: 0 };
+  const run = { id: 'race', startedAt: 1, finishedAt: 2, durationMs: 1, distanceMeters: 0, start: point, finish: point };
+  const [first, second] = await Promise.allSettled([saveRun(email, run), saveRun(email, { ...run, distanceMeters: 42 })]);
+  expect(first.status).toBe('fulfilled');
+  expect(second.status).toBe('rejected');
+  expect((await loadRuns(email)).records).toEqual([run]);
+});
