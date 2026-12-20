@@ -42,6 +42,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
 
   usePreventRemove(status !== 'ready', ({ data }) => {
     if (leaving.current) { navigation.dispatch(data.action); return; }
+    if (saveLock.current) return;
     Alert.alert('Выйти из пробежки?', 'Текущая запись не сохранится.', [
       { text: 'Продолжить', style: 'cancel' },
       { text: 'Выйти', style: 'destructive', onPress: () => { leaving.current = true; navigation.dispatch(data.action); } },
@@ -139,7 +140,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
     try {
       await saveRun(email, finished.current);
       leaving.current = true;
-      navigation.goBack();
+      if (mounted.current) navigation.goBack();
     } catch {
       setError('Не удалось сохранить пробежку. Попробуйте ещё раз.');
     } finally {

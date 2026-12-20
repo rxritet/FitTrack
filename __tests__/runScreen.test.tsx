@@ -1,6 +1,7 @@
 import { act, type ComponentProps } from 'react';
 import { Alert, AppState } from 'react-native';
 import { createRoot } from 'test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RunScreen } from '../src/screens/RunScreen';
 
 type Fix = { coords: { latitude: number; longitude: number; accuracy: number } };
@@ -14,13 +15,19 @@ jest.mock('expo-location', () => ({
   },
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
-jest.mock('@react-navigation/native', () => ({ usePreventRemove: jest.fn() }));
+let mockBack: () => void;
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (_enabled: boolean, callback: (event: { data: object }) => void) => {
+    mockBack = () => callback({ data: {} });
+  },
+}));
 jest.mock('../src/services/authContext', () => ({ useAuth: () => ({ email: 'a@example.com' }) }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => ({ default: 'Pressable' }));
 
 const props = { navigation: { goBack: jest.fn() } } as unknown as ComponentProps<typeof RunScreen>;
-const root = createRoot();
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => { root = createRoot(); });
 const press = async (label: string) => {
   const button = root.container.queryAll(n => n.type === 'Pressable' && JSON.stringify(n.toJSON()).includes(label))[0];
   await act(async () => { button.props.onPress(); });
@@ -48,6 +55,32 @@ test('после паузы предупреждает, если на новом
     await press('Завершить пробежку');
     expect(JSON.stringify(root.container.toJSON())).toContain('Сохранить в дневник');
   } finally {
+    await act(async () => root.unmount());
+    AppState.currentState = original;
+    alert.mockRestore();
+  }
+});
+
+test('назад во время записи в дневник не предлагает удалить сохраняемую пробежку', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const original = AppState.currentState;
+  AppState.currentState = 'active';
+  let finishWrite!: () => void;
+  const pending = new Promise<void>(resolve => { finishWrite = resolve; });
+  jest.mocked(AsyncStorage.setItem).mockReturnValueOnce(pending);
+  try {
+    await act(async () => { root.render(<RunScreen {...props} />); });
+    await press('Начать пробежку');
+    await fix(5);
+    await press('Завершить пробежку');
+    await press('Сохранить в дневник');
+    expect(AsyncStorage.setItem).toHaveBeenCalled();
+    mockBack();
+    expect(alert).not.toHaveBeenCalled();
+    await act(async () => { finishWrite(); });
+    expect(props.navigation.goBack).toHaveBeenCalledTimes(1);
+  } finally {
+    finishWrite();
     await act(async () => root.unmount());
     AppState.currentState = original;
     alert.mockRestore();
