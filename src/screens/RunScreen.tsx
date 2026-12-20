@@ -24,6 +24,7 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
   const first = useRef<Coordinates | null>(null);
   const last = useRef<Coordinates | null>(null);
   const previous = useRef<Coordinates | null>(null);
+  const lastFixTime = useRef(-Infinity);
   const distanceRef = useRef(0);
   const finished = useRef<RunRecord | null>(null);
   const startLock = useRef(false);
@@ -68,7 +69,8 @@ export function RunScreen({ navigation }: NativeStackScreenProps<RootStackParams
       const accuracy = location.coords.accuracy;
       if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50)) return;
       const point = { latitude: location.coords.latitude, longitude: location.coords.longitude };
-      if (!validCoordinates(point)) return;
+      if (!validCoordinates(point) || !Number.isFinite(location.timestamp) || location.timestamp <= lastFixTime.current) return;
+      lastFixTime.current = location.timestamp;
       if (!first.current) first.current = point;
       if (!previous.current) setHasFix(true);
       if (previous.current) {

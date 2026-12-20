@@ -4,7 +4,7 @@ import { createRoot } from 'test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RunScreen } from '../src/screens/RunScreen';
 
-type Fix = { coords: { latitude: number; longitude: number; accuracy: number } };
+type Fix = { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number } };
 let mockFix: (value: Fix) => void;
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
@@ -27,13 +27,14 @@ jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => ({ defa
 
 const props = { navigation: { goBack: jest.fn() } } as unknown as ComponentProps<typeof RunScreen>;
 let root: ReturnType<typeof createRoot>;
-beforeEach(() => { root = createRoot(); });
+let timestamp: number;
+beforeEach(() => { root = createRoot(); timestamp = 0; });
 const press = async (label: string) => {
   const button = root.container.queryAll(n => n.type === 'Pressable' && JSON.stringify(n.toJSON()).includes(label))[0];
   await act(async () => { button.props.onPress(); });
 };
 const fix = async (accuracy: number) => {
-  await act(async () => { mockFix({ coords: { latitude: 42, longitude: 72, accuracy } }); });
+  await act(async () => { mockFix({ timestamp: ++timestamp, coords: { latitude: 42, longitude: 72, accuracy } }); });
 };
 
 test('после паузы предупреждает, если на новом участке нет точной точки', async () => {
@@ -44,6 +45,8 @@ test('после паузы предупреждает, если на новом
     await act(async () => { root.render(<RunScreen {...props} />); });
     await press('Начать пробежку');
     await fix(8);
+    await act(async () => { mockFix({ timestamp: timestamp - 1, coords: { latitude: 52, longitude: 72, accuracy: 8 } }); });
+    expect(JSON.stringify(root.container.toJSON())).toContain('0.00');
     await press('Пауза');
     await press('Продолжить');
     for (const accuracy of [75, -1, NaN]) {
