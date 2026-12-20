@@ -30,7 +30,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (email: strin
       {error !== '' && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {busy && <ActivityIndicator color="#b7f28d" />}
       <AuthActions disabled={busy} onLogin={() => { void submit('login'); }} onRegister={() => { void submit('register'); }} />
-      <Text style={styles.note}>Аккаунт и пароль хранятся локально на устройстве. Используйте тестовый пароль.</Text>
+      <Text style={styles.note}>Аккаунт хранится только на этом устройстве. Используйте отдельный тестовый пароль.</Text>
     </ScrollView>
   </KeyboardAvoidingView>;
 }

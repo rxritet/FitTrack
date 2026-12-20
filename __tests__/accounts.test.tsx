@@ -4,6 +4,10 @@ import { login, logout, register, restoreSession } from '../src/services/account
 import { loadWorkouts, saveWorkout } from '../src/services/workoutStorage';
 import { loadRuns, saveRun } from '../src/services/runStorage';
 
+jest.mock('expo-crypto', () => ({
+  getRandomBytesAsync: async (size: number) => new Uint8Array(require('node:crypto').randomBytes(size)),
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 beforeEach(async () => { await AsyncStorage.clear(); });
@@ -19,14 +23,17 @@ test('кнопки входа и регистрации вызывают соо�
 
 test('регистрация, выход, вход и восстановление сессии', async () => {
   await expect(register('  USER@example.com ', '123')).resolves.toBe('user@example.com');
+  const [stored] = JSON.parse((await AsyncStorage.getItem('@fittrack/accounts'))!);
+  expect(stored).not.toHaveProperty('password');
+  expect(stored.passwordHash.algorithm).toBe('pbkdf2-sha256');
   await expect(restoreSession()).resolves.toBe('user@example.com');
   await logout();
   await expect(restoreSession()).resolves.toBeNull();
   await expect(login('USER@example.com', 'неверный')).rejects.toThrow();
   await expect(login('USER@example.com', '123')).resolves.toBe('user@example.com');
-  await expect(register('user@example.com', '')).rejects.toThrow();
-  await expect(register('invalid', '')).rejects.toThrow();
-});
+  await expect(register('user@example.com', '123')).rejects.toThrow();
+  await expect(register('invalid', '123')).rejects.toThrow();
+}, 30_000);
 
 test('дневники тренировок и пробежек изолированы между аккаунтами', async () => {
   const workout = { id: '1', startedAt: 1, finishedAt: 2, exercises: [{ id: 1, name: 'Присед', category: 'Ноги', sets: 3, reps: 10, restSeconds: 60 }] };
@@ -57,4 +64,49 @@ test('дневник пропускает повреждённые записи 
 test('ошибка хранилища не считается пустым дневником', async () => {
   jest.mocked(AsyncStorage.multiGet).mockRejectedValueOnce(new Error('storage unavailable'));
   await expect(loadRuns('a@example.com')).rejects.toThrow('storage unavailable');
+});
+
+test('регистрация с пустым паролем не создаёт аккаунт', async () => {
+  await expect(register('a@example.com', '   ')).rejects.toThrow('Введите пароль');
+  expect(await AsyncStorage.getItem('@fittrack/accounts')).toBeNull();
+});
+
+test('без активной сессии все старые пароли заменяются хешами с разными солями', async () => {
+  const key = '@fittrack/accounts';
+  const password = ' Пароль 🏃 ';
+  await AsyncStorage.setItem(key, JSON.stringify([
+    { email: 'a@example.com', password },
+    { email: 'b@example.com', password },
+  ]));
+  await expect(restoreSession()).resolves.toBeNull();
+  const raw = (await AsyncStorage.getItem(key))!;
+  expect(raw).not.toContain(password);
+  const [first, second] = JSON.parse(raw);
+  expect(first.passwordHash.salt).not.toBe(second.passwordHash.salt);
+  expect(first.passwordHash.hash).not.toBe(second.passwordHash.hash);
+  const { pbkdf2Sync } = require('node:crypto');
+  const salt = require('node:buffer').Buffer.from(first.passwordHash.salt, 'hex');
+  expect(first.passwordHash.hash).toBe(pbkdf2Sync(password, salt, 600_000, 32, 'sha256').toString('hex'));
+  await expect(login('b@example.com', password)).resolves.toBe('b@example.com');
+  expect(await AsyncStorage.getItem(key)).toBe(raw);
+}, 30_000);
+
+test('при сбое записи миграция сохраняет исходные данные и повторяется с активной сессией', async () => {
+  const email = 'a@example.com';
+  const key = '@fittrack/accounts';
+  const legacy = JSON.stringify([{ email, password: 'old-test' }]);
+  await AsyncStorage.setItem(key, legacy);
+  await AsyncStorage.setItem('@fittrack/session', email);
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('storage unavailable'));
+  await expect(restoreSession()).rejects.toThrow('storage unavailable');
+  expect(await AsyncStorage.getItem(key)).toBe(legacy);
+  await expect(restoreSession()).resolves.toBe(email);
+  expect(await AsyncStorage.getItem(key)).not.toContain('old-test');
+}, 30_000);
+
+test('неизвестный формат хеша не перезаписывается при миграции', async () => {
+  const raw = JSON.stringify([{ email: 'a@example.com', passwordHash: { algorithm: 'unknown' } }]);
+  await AsyncStorage.setItem('@fittrack/accounts', raw);
+  await expect(restoreSession()).rejects.toThrow('Не удалось прочитать аккаунты');
+  expect(await AsyncStorage.getItem('@fittrack/accounts')).toBe(raw);
 });
