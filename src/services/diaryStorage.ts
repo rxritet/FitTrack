@@ -5,6 +5,7 @@ export async function readRecords<T extends { id: string }>(
   isRecord: (value: unknown) => value is T,
 ) {
   const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(prefix));
+  if (keys.length === 0) return { records: [], skipped: 0 };
   const rows = await AsyncStorage.multiGet(keys);
   const records: T[] = [];
   for (const [key, raw] of rows) {

@@ -62,6 +62,7 @@ test('дневник пропускает повреждённые записи 
 });
 
 test('ошибка хранилища не считается пустым дневником', async () => {
+  await AsyncStorage.setItem('@fittrack/account/a%40example.com/run/1', '{}');
   jest.mocked(AsyncStorage.multiGet).mockRejectedValueOnce(new Error('storage unavailable'));
   await expect(loadRuns('a@example.com')).rejects.toThrow('storage unavailable');
 });
@@ -150,4 +151,10 @@ test('повтор сохранения допустим только для т�
   await expect(saveRun(email, { ...run, finishedAt: 3 })).rejects.toThrow();
   expect((await loadWorkouts(email)).records).toEqual([workout]);
   expect((await loadRuns(email)).records).toEqual([run]);
+});
+
+test('пустой дневник не запрашивает значения для пустого списка ключей', async () => {
+  jest.mocked(AsyncStorage.multiGet).mockClear();
+  await expect(loadRuns('a@example.com')).resolves.toEqual({ records: [], skipped: 0 });
+  expect(AsyncStorage.multiGet).not.toHaveBeenCalled();
 });
