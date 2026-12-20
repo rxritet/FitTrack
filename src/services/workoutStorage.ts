@@ -1,5 +1,4 @@
-import { readRecords } from './diaryStorage';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readRecords, writeRecord } from './diaryStorage';
 import type { PlannedExercise } from '../types/exercise';
 
 export type WorkoutRecord = {
@@ -34,14 +33,7 @@ function isRecord(value: unknown): value is WorkoutRecord {
 
 export async function saveWorkout(email: string, record: WorkoutRecord): Promise<void> {
   if (!isRecord(record)) throw new Error('Некорректная запись тренировки');
-  const key = prefixFor(email) + record.id;
-  const existing = await AsyncStorage.getItem(key);
-  if (existing !== null) {
-    const parsed: unknown = JSON.parse(existing);
-    if (!isRecord(parsed) || parsed.id !== record.id) throw new Error('Не удалось проверить сохранённую тренировку');
-    return;
-  }
-  await AsyncStorage.setItem(key, JSON.stringify(record));
+  await writeRecord(prefixFor(email), record);
 }
 
 export function loadWorkouts(email: string) {

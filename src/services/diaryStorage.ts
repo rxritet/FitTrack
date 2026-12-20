@@ -19,3 +19,12 @@ export async function readRecords<T extends { id: string }>(
   }
   return { records, skipped: keys.length - records.length };
 }
+
+export async function writeRecord(prefix: string, record: { id: string }) {
+  const key = prefix + record.id;
+  const serialized = JSON.stringify(record);
+  const existing = await AsyncStorage.getItem(key);
+  if (existing === serialized) return;
+  if (existing !== null) throw new Error('Этот идентификатор уже занят другой записью');
+  await AsyncStorage.setItem(key, serialized);
+}

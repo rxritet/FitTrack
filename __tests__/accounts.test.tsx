@@ -135,3 +135,19 @@ test('повреждённая запись не блокирует осталь
   expect(JSON.parse(raw)[0]).toEqual(damaged);
   expect(raw).not.toContain('legacy');
 }, 30_000);
+
+test('повтор сохранения допустим только для той же тренировки или пробежки', async () => {
+  const email = 'a@example.com';
+  const exercise = { id: 1, name: 'Присед', category: 'Ноги', sets: 3, reps: 10, restSeconds: 60 };
+  const workout = { id: '1', startedAt: 1, finishedAt: 2, exercises: [exercise] };
+  const point = { latitude: 1, longitude: 1 };
+  const run = { id: '1', startedAt: 1, finishedAt: 2, durationMs: 1, distanceMeters: 0, start: point, finish: point };
+  await saveWorkout(email, workout);
+  await saveWorkout(email, workout);
+  await saveRun(email, run);
+  await saveRun(email, run);
+  await expect(saveWorkout(email, { ...workout, finishedAt: 3 })).rejects.toThrow();
+  await expect(saveRun(email, { ...run, finishedAt: 3 })).rejects.toThrow();
+  expect((await loadWorkouts(email)).records).toEqual([workout]);
+  expect((await loadRuns(email)).records).toEqual([run]);
+});

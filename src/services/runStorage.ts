@@ -1,5 +1,4 @@
-import { readRecords } from './diaryStorage';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readRecords, writeRecord } from './diaryStorage';
 
 export type Coordinates = { latitude: number; longitude: number };
 export type RunRecord = { id: string; startedAt: number; finishedAt: number; durationMs: number; distanceMeters: number; start: Coordinates; finish: Coordinates };
@@ -34,14 +33,7 @@ export function distanceBetween(a: Coordinates, b: Coordinates): number {
 
 export async function saveRun(email: string, record: RunRecord): Promise<void> {
   if (!validRecord(record)) throw new Error('Некорректная пробежка');
-  const key = prefixFor(email) + record.id;
-  const existing = await AsyncStorage.getItem(key);
-  if (existing !== null) {
-    const parsed: unknown = JSON.parse(existing);
-    if (!validRecord(parsed) || parsed.id !== record.id) throw new Error('Некорректная запись');
-    return;
-  }
-  await AsyncStorage.setItem(key, JSON.stringify(record));
+  await writeRecord(prefixFor(email), record);
 }
 
 export function loadRuns(email: string) {
