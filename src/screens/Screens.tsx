@@ -240,6 +240,17 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
 
   if (!matches || !active) return <View style={styles.page}><Header title="Тренировка" /><Text style={styles.description}>Активная тренировка не найдена.</Text></View>;
   const exercise = active.exercises[active.exerciseIndex];
+  const discard = () => {
+    if (savingRef.current) return;
+    Alert.alert('Выйти без сохранения?', 'Результат тренировки будет потерян. План останется.', [
+      { text: 'Остаться', style: 'cancel' },
+      { text: 'Выйти', style: 'destructive', onPress: () => {
+        if (savingRef.current) return;
+        dispatch(finishWorkout(active.id));
+        if (navigation.isFocused()) navigation.goBack();
+      } },
+    ]);
+  };
   if (!exercise) return <View style={styles.page}><Header title="Готово" /><Text style={styles.description}>Все подходы выполнены. Сохраните тренировку в дневник.</Text>{saveError && <Text style={styles.description}>Не удалось сохранить тренировку. Попробуйте ещё раз.</Text>}<Action label={saving ? 'Сохранение…' : 'Сохранить в дневник'} disabled={saving} onPress={() => {
     if (savingRef.current || active.finishedAt === null) return;
     savingRef.current = true;
@@ -249,7 +260,9 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
       .then(() => { dispatch(finishWorkout(active.id)); if (navigation.isFocused()) navigation.goBack(); })
       .catch(() => setSaveError(true))
       .finally(() => { savingRef.current = false; setSaving(false); });
-  }} /></View>;
+  }} />
+    <Action label="Выйти без сохранения" disabled={saving} onPress={discard} />
+  </View>;
 
   return (
     <View style={styles.page}>
@@ -265,7 +278,7 @@ export function TimerScreen({ route, navigation }: NativeStackScreenProps<RootSt
           <Action label="Пропустить отдых" onPress={() => dispatch(endRest())} />
         </> : <Action primary label="Подход выполнен" onPress={() => { const time = Date.now(); setNow(time); dispatch(completeSet(time)); }} />}
       </View>
-      <Action label="Отменить тренировку" onPress={() => Alert.alert('Отменить тренировку?', 'Прогресс текущей тренировки будет удалён.', [{ text: 'Продолжить', style: 'cancel' }, { text: 'Отменить тренировку', style: 'destructive', onPress: () => { dispatch(finishWorkout(active.id)); if (navigation.isFocused()) navigation.goBack(); } }])} />
+      <Action label="Отменить тренировку" onPress={discard} />
     </View>
   );
 }
