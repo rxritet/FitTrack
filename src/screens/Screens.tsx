@@ -52,11 +52,11 @@ export function ExercisesScreen() {
           }}
           ListFooterComponent={<View>
             {error && <View><Text style={styles.description}>{visibleItems.length ? error : ''}</Text><Action label="Повторить" onPress={retryRequest} /></View>}
-            <View style={styles.row}>
-              <Action label="Назад" disabled={offset === 0 || loading || requestedCategory !== category} onPress={() => { void dispatch(loadExercises({ offset: Math.max(0, offset - 20), category })); }} />
+            {requestedCategory === category && <View style={styles.row}>
+              <Action label="Назад" disabled={offset === 0 || loading} onPress={() => { void dispatch(loadExercises({ offset: Math.max(0, offset - 20), category })); }} />
               <Text style={styles.description}>Страница {Math.floor(offset / 20) + 1}</Text>
-              <Action label="Далее" disabled={!hasNext || loading || requestedCategory !== category} onPress={() => { void dispatch(loadExercises({ offset: offset + 20, category })); }} />
-            </View>
+              <Action label="Далее" disabled={!hasNext || loading} onPress={() => { void dispatch(loadExercises({ offset: offset + 20, category })); }} />
+            </View>}
           </View>}
         />
       )}
